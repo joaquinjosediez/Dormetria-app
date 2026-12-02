@@ -39,8 +39,23 @@ r.seccion('La policy que el error nombra ahora existe en el repo:');
 // Esto es lo que faltaba: el mensaje la nombraba y no estaba escrita.
 r.ok(/pac_medico_crea/.test(app), 'la app la sigue nombrando en el diagnóstico');
 r.ok(/create policy pac_medico_crea/.test(sql), 'y el SQL que la crea está escrito');
-r.ok(/NUNCA se escribió|nunca se\s*\n?escribió/.test(sql),
-     'con el hallazgo dicho: nunca existió');
+// Lo que importa del documento no es la policy: es que diga QUÉ la rompió.
+// Sin eso, la próxima vez que un SQL mío encienda la RLS de otra tabla, se
+// vuelve a buscar en el lugar equivocado.
+r.ok(/Lo rompi\u00f3 un SQL que te pas\u00e9 yo/.test(sql),
+     'y el documento dice qué la rompió, no sólo cómo arreglarla');
+r.ok(/alter table public\.patients   enable row level security/.test(sql),
+     'con la línea exacta y de qué archivo salió');
+r.ok(/La salida NO es volver a apagarla/.test(sql),
+     'y que volver a apagar la RLS no es la salida');
+r.ok(/clave an\u00f3nima/.test(sql),
+     'diciendo por qué: la clave anónima está en el HTML de la app');
+r.ok(/Ley 25\.326/.test(sql), 'y el marco legal');
+// Y el paso 1 tiene que poder REFUTAR la hipótesis, no sólo confirmarla.
+r.ok(/relrowsecurity as rls_encendida/.test(sql),
+     'y el paso 1 mira si la RLS está encendida');
+r.ok(/el problema es otro/.test(sql),
+     'con qué significa que dé false: la hipótesis es mía y puede estar mal');
 
 r.seccion('Y está acotada, no es un permiso abierto:');
 

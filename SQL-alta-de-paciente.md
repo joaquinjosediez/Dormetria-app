@@ -5,13 +5,51 @@ new row violates row-level security policy for table "patients"
 ```
 
 El mensaje que te mostró la app lo escribe la app, y nombra la policy que
-falta: **`pac_medico_crea`**. El problema es que esa policy **nunca se
-escribió**. Está nombrada en el diagnóstico desde hace versiones y no
-existe en ningún lado: ni en la base, ni en este repositorio.
+le falta: **`pac_medico_crea`**. Esa policy no existe en la base ni en este
+repositorio.
 
-Así que "+ Alta" nunca funcionó. Lo que sí funciona —y es por donde
-entraron todos los pacientes hasta hoy— es **"+ Vincular"**, donde el
-paciente crea su cuenta solo y te pasa su código.
+## Y "+ Alta" **sí** funcionaba. Lo rompió un SQL que te pasé yo.
+
+Mi primera lectura fue "nunca funcionó, porque la policy no está escrita".
+Eso estaba mal, y vale la pena decir por qué: inferí el estado de la BASE
+a partir de lo que hay en el REPOSITORIO. Son dos cosas distintas —la
+función `analizar-estudio` tampoco estaba versionada y existía— y vos
+cargaste pacientes por ahí, así que la evidencia era tuya, no mía.
+
+Lo que pasó es lo contrario, y es peor: **no faltaba una policy, sobraba
+una línea mía.**
+
+En `DEMO-pacientes-y-codigos.md`, el bloque que protege los pacientes de
+ejemplo para que nadie los modifique arranca con:
+
+```sql
+alter table public.patients   enable row level security;
+alter table public.sleep_diary enable row level security;
+```
+
+Con RLS **apagada** en `patients` —que es como venía, igual que
+`patient_documents` y `doctor_suggestions`, donde la propia app todavía
+sugiere `DISABLE ROW LEVEL SECURITY` cuando algo falla— los INSERT pasan
+sin que haga falta ninguna policy. Eso es por lo que el alta andaba.
+
+Esa línea la encendió. Desde ese momento **cada escritura en `patients`
+necesita una policy que la permita**, y la de alta nunca se escribió
+porque nunca hizo falta.
+
+### La salida NO es volver a apagarla
+
+`alter table public.patients disable row level security` arregla el alta
+en un segundo y deja **las 112 fichas de tus pacientes legibles por
+cualquiera con la clave anónima**, que está en el HTML de la app. Nombre,
+correo, fecha de nacimiento, peso, altura. Ley 25.326, datos sensibles de
+salud.
+
+La salida es escribir la policy que falta. Es lo que sigue.
+
+> Si el alta es urgente mientras tanto, el camino que no toca nada es
+> **"+ Vincular"**: el paciente crea su cuenta y te pasa el código.
+
+---
 
 > Correr el **paso 1** primero. Es solo lectura. Lo que haya que crear
 > sale de esa salida, no de una suposición: no tengo acceso a la base.
@@ -21,6 +59,13 @@ paciente crea su cuenta solo y te pasa su código.
 ## 1 · Qué permisos hay hoy sobre `patients` (no cambia nada)
 
 ```sql
+-- ¿Está encendida la RLS? Si `relrowsecurity` da false, el alta nunca
+-- estuvo fallando por esto y el problema es otro.
+select relname, relrowsecurity as rls_encendida, relforcerowsecurity
+  from pg_class where relname = 'patients';
+```
+
+```sql
 select policyname, cmd, permissive, roles,
        qual       as using_expr,
        with_check as check_expr
@@ -28,6 +73,12 @@ select policyname, cmd, permissive, roles,
  where schemaname = 'public' and tablename = 'patients'
  order by cmd, policyname;
 ```
+
+Lo esperable, si la hipótesis de arriba es la correcta: `rls_encendida =
+true` y **ninguna** policy de `insert` (ni de `all`) para `authenticated`.
+Van a aparecer las dos restrictivas de los demos —`demo_pacientes_no_se_tocan`
+y `demo_pacientes_no_se_borran`— que son de `update` y `delete` y no tienen
+nada que ver con esto.
 
 Mirá si ya hay alguna de `insert` (o `all`) para `authenticated`. Si la
 hay y aun así falla, el problema es su `with_check` y hay que leerlo antes
