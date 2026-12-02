@@ -2265,6 +2265,28 @@ function dmTcciDestacarSiInsomnio(card, sub, yaGuiado){
   if(!card) return;
   const c = dmTcciCriterioInsomnio();
   card.classList.toggle('dm-tcci-indicado', !!c.si);
+  // ── "Muchos me dicen que está como escondido, demasiado abajo" ────
+  //
+  // La tarjeta vive al final del inicio, detrás de las cifras, el aliento,
+  // la somnolencia, la calificación, las escalas que pidió el profesional,
+  // el material y "Leer hoy". Para alguien que cumple criterio de
+  // insomnio, el tratamiento de primera línea no puede estar octavo.
+  //
+  // Se sube SÓLO cuando está indicada, que es lo que se pidió: "en los
+  // pacientes que se detecta insomnio". Para el que entró a mirar, el
+  // programa no tiene por qué pasarle por encima a las escalas que su
+  // profesional le pidió — eso sí es publicidad.
+  //
+  // Va DEBAJO de la tarjeta de cargar la noche, nunca encima: ésa es el
+  // motivo por el que la persona abre la app todos los días.
+  try{
+    if(c.si){
+      const slot = document.getElementById('home-noche-slot');
+      if(slot && slot.parentNode && card.previousElementSibling !== slot){
+        slot.parentNode.insertBefore(card, slot.nextSibling);
+      }
+    }
+  }catch(e){ console.warn('[TCCI] no se pudo reubicar la tarjeta:', (e&&e.message)||e); }
   if(!c.si || yaGuiado) return;
   // El texto dice POR QUÉ aparece. Una recomendación sin motivo se lee
   // como publicidad del programa; con el motivo, se lee como lo que es.
