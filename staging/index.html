@@ -32,7 +32,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer crossorigin="anonymous" onerror="window._chartFailed=true"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js" defer crossorigin="anonymous" onerror="console.warn('chartjs-adapter no cargó')"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3/dist/chartjs-plugin-annotation.min.js" defer crossorigin="anonymous"></script>
-<link rel="stylesheet" href="css/styles.css?v=stg299-c23f663e">
+<link rel="stylesheet" href="css/styles.css?v=stg300-c23f663e">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -1393,11 +1393,11 @@
 
 <!-- Modularización (paso 1): helpers de métricas de sueño en archivo aparte.
      Debe cargar ANTES del script principal para que sus funciones existan. -->
-<script src="js/dormetria-sleep-metrics.js?v=stg299-e49c20eb"></script>
-<script src="js/dormetria-motor-orientacion.js?v=stg299-12dfcf83"></script>
-<script src="js/dormetria-summary-nuevo.js?v=stg299-e82cc1d4"></script>
-<script src="js/dormetria-render-resumen.js?v=stg299-6d21577d"></script>
-<script src="js/dormetria-tcci.js?v=stg299-a5a29699"></script>
+<script src="js/dormetria-sleep-metrics.js?v=stg300-e49c20eb"></script>
+<script src="js/dormetria-motor-orientacion.js?v=stg300-12dfcf83"></script>
+<script src="js/dormetria-summary-nuevo.js?v=stg300-e82cc1d4"></script>
+<script src="js/dormetria-render-resumen.js?v=stg300-6d21577d"></script>
+<script src="js/dormetria-tcci.js?v=stg300-ba226171"></script>
 <script>
 
 // Detect file:// protocol - CDN scripts won't load, show helpful message
@@ -1416,11 +1416,11 @@ if(window.location.protocol === 'file:'){
 
 // v20260520-final
 const SU='https://sojvsbwpqdwjuvezdhby.supabase.co';
-const APP_VERSION='stg299';
+const APP_VERSION='stg300';
 (function(){ try{
   var d=document.createElement('div'); d.id='dm-banner-entorno';
   d.style.cssText='position:fixed;top:0;left:0;right:0;z-index:99999;background:#9b1c1c;color:#fff;font:600 11.5px/1.35 system-ui,sans-serif;text-align:center;padding:6px 10px';
-  d.innerHTML='ENTORNO DE PRUEBA \u00b7 stg299 \u2014 <b>comparte la base con produccion</b>';
+  d.innerHTML='ENTORNO DE PRUEBA \u00b7 stg300 \u2014 <b>comparte la base con produccion</b>';
   function poner(){ if(!document.body) return; document.body.appendChild(d); document.body.style.paddingTop='26px'; }
   if(document.body) poner(); else document.addEventListener('DOMContentLoaded', poner);
 }catch(_){} })();
@@ -2608,6 +2608,48 @@ const SCALES=[
   {t:'¿Con qué frecuencia la somnolencia le genera dificultades en actividades recreativas (hobbies, deportes)?',opts:['No tengo este problema','Raramente','A veces','Frecuentemente'],sc:[0,1,2,3]}
 ],
  interp:s=>s<=10?{l:'Sin impacto',c:'#15803d',bg:'#dcfce7'}:s<=20?{l:'Impacto leve',c:'#92400e',bg:'#fef3c7'}:{l:'Impacto severo',c:'#991b1b',bg:'#fee2e2'}},
+{id:'bos',ref:'Pallesen S, et al. (2025). Development of a scale for measuring orthosomnia: the Bergen Orthosomnia Scale (BOS). Frontiers in Sleep, 4:1640355. Acceso abierto (CC BY). TRADUCCIÓN PROPIA AL ESPAÑOL, SIN VALIDAR.',
+ name:'Ortosomnia (BOS)',cat:'insomnia',max:84,
+ note:'Esta escala mide la preocupación excesiva por dormir perfecto. Es nueva (2025) y <b>todavía no tiene versión validada en español ni puntos de corte publicados</b>: la traducción es nuestra. Sirve para seguir a la misma persona en el tiempo, no para compararla con una población. Pensá en el último mes.',
+ qs:[
+  {t:'Mis amigos y mi familia se fastidian por lo mucho que hablo de dormir.',opts:['1 · Muy en desacuerdo','2 · En desacuerdo','3 · Algo en desacuerdo','4 · Ni de acuerdo ni en desacuerdo','5 · Algo de acuerdo','6 · De acuerdo','7 · Muy de acuerdo'],sc:[1,2,3,4,5,6,7]},
+  {t:'En el último año, amigos o familiares me dijeron que me preocupo demasiado por dormir bien.',opts:['1 · Muy en desacuerdo','2 · En desacuerdo','3 · Algo en desacuerdo','4 · Ni de acuerdo ni en desacuerdo','5 · Algo de acuerdo','6 · De acuerdo','7 · Muy de acuerdo'],sc:[1,2,3,4,5,6,7]},
+  {t:'Mi preocupación por los hábitos de sueño saludables es una fuente de tensión en mis relaciones.',opts:['1 · Muy en desacuerdo','2 · En desacuerdo','3 · Algo en desacuerdo','4 · Ni de acuerdo ni en desacuerdo','5 · Algo de acuerdo','6 · De acuerdo','7 · Muy de acuerdo'],sc:[1,2,3,4,5,6,7]},
+  {t:'Mis hábitos de sueño saludables me están limitando la vida (por ejemplo, me cuesta salir con amigos).',opts:['1 · Muy en desacuerdo','2 · En desacuerdo','3 · Algo en desacuerdo','4 · Ni de acuerdo ni en desacuerdo','5 · Algo de acuerdo','6 · De acuerdo','7 · Muy de acuerdo'],sc:[1,2,3,4,5,6,7]},
+  {t:'Estoy pendiente del sueño incluso cuando estoy haciendo otras cosas.',opts:['1 · Muy en desacuerdo','2 · En desacuerdo','3 · Algo en desacuerdo','4 · Ni de acuerdo ni en desacuerdo','5 · Algo de acuerdo','6 · De acuerdo','7 · Muy de acuerdo'],sc:[1,2,3,4,5,6,7]},
+  {t:'Mis relaciones sociales se vieron afectadas por mi preocupación por dormir con buena calidad.',opts:['1 · Muy en desacuerdo','2 · En desacuerdo','3 · Algo en desacuerdo','4 · Ni de acuerdo ni en desacuerdo','5 · Algo de acuerdo','6 · De acuerdo','7 · Muy de acuerdo'],sc:[1,2,3,4,5,6,7]},
+  {t:'No me permito desviarme de mi rutina de sueño.',opts:['1 · Muy en desacuerdo','2 · En desacuerdo','3 · Algo en desacuerdo','4 · Ni de acuerdo ni en desacuerdo','5 · Algo de acuerdo','6 · De acuerdo','7 · Muy de acuerdo'],sc:[1,2,3,4,5,6,7]},
+  {t:'Dedico mucho tiempo a mi rutina previa a dormir para asegurarme de dormir bien.',opts:['1 · Muy en desacuerdo','2 · En desacuerdo','3 · Algo en desacuerdo','4 · Ni de acuerdo ni en desacuerdo','5 · Algo de acuerdo','6 · De acuerdo','7 · Muy de acuerdo'],sc:[1,2,3,4,5,6,7]},
+  {t:'Sigo las reglas de higiene del sueño de forma rígida.',opts:['1 · Muy en desacuerdo','2 · En desacuerdo','3 · Algo en desacuerdo','4 · Ni de acuerdo ni en desacuerdo','5 · Algo de acuerdo','6 · De acuerdo','7 · Muy de acuerdo'],sc:[1,2,3,4,5,6,7]},
+  {t:'Hago todo lo que haga falta para asegurarme de dormir bien todas las noches.',opts:['1 · Muy en desacuerdo','2 · En desacuerdo','3 · Algo en desacuerdo','4 · Ni de acuerdo ni en desacuerdo','5 · Algo de acuerdo','6 · De acuerdo','7 · Muy de acuerdo'],sc:[1,2,3,4,5,6,7]},
+  {t:'Trato de seguir hábitos de sueño perfectos.',opts:['1 · Muy en desacuerdo','2 · En desacuerdo','3 · Algo en desacuerdo','4 · Ni de acuerdo ni en desacuerdo','5 · Algo de acuerdo','6 · De acuerdo','7 · Muy de acuerdo'],sc:[1,2,3,4,5,6,7]},
+  {t:'Me siento en paz conmigo cuando sigo una rutina de sueño estricta.',opts:['1 · Muy en desacuerdo','2 · En desacuerdo','3 · Algo en desacuerdo','4 · Ni de acuerdo ni en desacuerdo','5 · Algo de acuerdo','6 · De acuerdo','7 · Muy de acuerdo'],sc:[1,2,3,4,5,6,7]},
+ ],
+ // Sin punto de corte publicado: la escala se publicó en 2025 y los
+ // autores no proponen uno. Inventarlo sería darle a un número un
+ // significado que nadie midió. Se informan tercios del rango posible
+ // (12-84) y se dice explícitamente que son orientativos.
+ interp:s=>s<=36?{l:'Preocupación baja por dormir perfecto · sin corte validado',c:'#166534',bg:'#dcfce7'}
+        :s<=60?{l:'Preocupación intermedia · sin corte validado',c:'#92400e',bg:'#fef3c7'}
+        :{l:'Preocupación alta por dormir perfecto · sin corte validado',c:'#9b1c1c',bg:'#fee2e2'}},
+{id:'bsmas',ref:'Andreassen CS, Billieux J, Griffiths MD, et al. (2016). The relationship between addictive use of social media and video games and symptoms of psychiatric disorders. Psychology of Addictive Behaviors, 30(2), 252-262. Validación en español: Universidad de Málaga, 688 adolescentes de 12 a 18 años.',
+ name:'Uso problemático de redes (BSMAS)',cat:'mental',max:30,
+ note:'Seis preguntas sobre el último año. Mide uso PROBLEMÁTICO, que no es lo mismo que uso intenso: lo primero se define por la interferencia con el resto de la vida y lo segundo por el tiempo. Khan (2024), sobre 212.613 adolescentes de 40 países, encontró que el problemático pesa más sobre la dificultad para conciliar el sueño.',
+ qs:[
+  {t:'¿Con qué frecuencia pasaste mucho tiempo pensando en las redes sociales o planeando cuándo usarlas?',opts:['1 · Casi nunca','2 · Rara vez','3 · A veces','4 · A menudo','5 · Casi siempre'],sc:[1,2,3,4,5]},
+  {t:'¿Con qué frecuencia sentiste la necesidad de usar las redes sociales cada vez más?',opts:['1 · Casi nunca','2 · Rara vez','3 · A veces','4 · A menudo','5 · Casi siempre'],sc:[1,2,3,4,5]},
+  {t:'¿Con qué frecuencia usaste las redes sociales para olvidarte de problemas personales?',opts:['1 · Casi nunca','2 · Rara vez','3 · A veces','4 · A menudo','5 · Casi siempre'],sc:[1,2,3,4,5]},
+  {t:'¿Con qué frecuencia intentaste reducir el uso de las redes sociales sin conseguirlo?',opts:['1 · Casi nunca','2 · Rara vez','3 · A veces','4 · A menudo','5 · Casi siempre'],sc:[1,2,3,4,5]},
+  {t:'¿Con qué frecuencia te pusiste inquieto/a o molesto/a cuando no pudiste usar las redes sociales?',opts:['1 · Casi nunca','2 · Rara vez','3 · A veces','4 · A menudo','5 · Casi siempre'],sc:[1,2,3,4,5]},
+  {t:'¿Con qué frecuencia el uso de las redes sociales afectó negativamente tu trabajo, tu estudio o tus relaciones?',opts:['1 · Casi nunca','2 · Rara vez','3 · A veces','4 · A menudo','5 · Casi siempre'],sc:[1,2,3,4,5]},
+ ],
+ // El corte de 24/30 es el más usado en la literatura y tiene respaldo,
+ // pero los propios autores advierten que la escala no diagnostica nada:
+ // es un tamizaje. Por eso la banda alta dice "conviene evaluarlo" y no
+ // "adicción a las redes".
+ interp:s=>s<=12?{l:'Uso sin indicadores de problema',c:'#166534',bg:'#dcfce7'}
+        :s<=23?{l:'Algunos indicadores · mirar el impacto sobre el sueño',c:'#92400e',bg:'#fef3c7'}
+        :{l:'Uso problemático probable · conviene evaluarlo',c:'#9b1c1c',bg:'#fee2e2'}},
 {id:'gses',ref:'Broomfield NM, Espie CA. (2005). Towards a valid, reliable measure of sleep effort. Journal of Sleep Research, 14(4), 401–407.',name:'Esfuerzo de sueño (GSES)',cat:'insomnia',max:14,desc:'Identifica insomnio psicofisiológico — esfuerzo paradójico por dormir',
  qs:[
   {t:'Pongo demasiado esfuerzo en dormirme cuando debería ser algo natural',opts:['No, en absoluto','A veces','Mucho'],sc:[0,1,2]},
@@ -9787,14 +9829,22 @@ const PATIENT_EDU_TOPICS=[
     <p><strong>El ánimo.</strong> Dormir mal y estar de mal ánimo se retroalimentan, y en esta etapa las dos cosas suben juntas. Tratar el sueño mejora el ánimo más de lo que se suele esperar.</p>
     <p class="dm-nota">Si el insomnio dura más de tres meses o el cansancio no cede aunque duermas suficiente, conviene una consulta: hay bastante para hacer y no es cuestión de esperar a que pase.</p>
   `},
-  {id:'despertares',icon:'🌙',title:'Despertarse de noche: cuándo preocuparse',body:`
-    <p>Casi todo el mundo se despierta durante la noche. La diferencia está en que muchas veces ni te enterás: el despertar dura segundos y volvés a dormirte sin registrarlo.</p>
-    <p><strong>Es esperable</strong> despertarse una o dos veces, sobre todo en la segunda mitad de la noche, y volver a dormirse en pocos minutos. También es esperable que aumente con los años: a los sesenta uno se despierta más que a los veinte, y eso no es una enfermedad.</p>
-    <p><strong>Conviene mirarlo con más atención</strong> cuando el despertar es largo —más de veinte o treinta minutos— y pasa la mayoría de las noches. O cuando te despertás siempre a la misma hora, que a veces tiene que ver con el reloj interno más que con el sueño. O cuando lo acompaña algo más: ahogo, ronquido fuerte que tu pareja escucha, ganas de mover las piernas, transpiración.</p>
-    <p>Y hay algo que empeora las cosas sin que uno lo note: <strong>mirar el reloj</strong>. Saber que son las 3:40 y que en tres horas suena el despertador activa la cabeza justo cuando necesitás lo contrario. Dar vuelta el reloj es de las cosas más simples y más efectivas.</p>
-    <div style="background:rgba(220,38,38,.12);border-left:3px solid #fca5a5;border-radius:0 10px 10px 0;padding:12px 14px;margin:16px 0">
-      <strong style="color:#fca5a5">Consultá</strong> si te despertás con ahogo o sensación de falta de aire, si te dicen que dejás de respirar mientras dormís, o si la somnolencia de día te afecta al manejar.
+  {id:'despertares',icon:'🌙',title:'Despertarse de noche: cu\u00e1ndo es normal y cu\u00e1ndo no',body:`
+    <p>Casi todo el mundo se despierta de noche. Lo que distingue una noche sana de una noche rota no es <em>si</em> te despertaste, sino <strong>cu\u00e1nto tiempo estuviste despierto</strong> y si te acord\u00e1s a la ma\u00f1ana.</p>
+    <p><strong>Lo normal.</strong> El sue\u00f1o va en ciclos de 90 a 110 minutos, y al final de cada uno hay un momento de sue\u00f1o liviano donde uno casi se despierta. Pasa cuatro o cinco veces por noche, a todo el mundo, toda la vida. Si el despertar dura menos de un par de minutos, al otro d\u00eda ni existi\u00f3: no se guarda en la memoria. Por eso much\u00edsima gente que "duerme de un tir\u00f3n" en realidad se despert\u00f3 varias veces y no se enter\u00f3.</p>
+    <p>Con la edad esos despertares se hacen m\u00e1s largos y m\u00e1s f\u00e1ciles de recordar. No es una enfermedad: a los sesenta el sue\u00f1o es m\u00e1s liviano que a los veinte, y esperar el sue\u00f1o de los veinte es una forma seguro de frustrarse.</p>
+    <p><strong>Cu\u00e1ndo s\u00ed importa.</strong> La referencia que se usa en cl\u00ednica es <strong>treinta minutos despierto en total durante la noche</strong>, al menos tres noches por semana. Fijate que son dos condiciones: el tiempo y la frecuencia. Una noche mala suelta no es nada; tres por semana sostenidas durante meses es otra cosa.</p>
+    <p>Y es <em>tiempo total</em>, no cantidad de veces. Tres despertares de un minuto y uno solo de una hora se anotan distinto en el diario y significan cosas muy distintas. Por eso la app te pregunta las dos cosas.</p>
+    <p><strong>De qu\u00e9 suele venir.</strong> Las causas m\u00e1s frecuentes no son las que uno imagina:</p>
+    <p><strong>Respiratorias.</strong> Las apneas fragmentan el sue\u00f1o decenas de veces por hora y casi nunca se recuerdan: la persona dice que duerme bien y se levanta cansada. Si adem\u00e1s ronc\u00e1s o alguien te vio dejar de respirar, es lo primero a descartar.</p>
+    <p><strong>El alcohol.</strong> Duerme r\u00e1pido y rompe la segunda mitad de la noche. El patr\u00f3n t\u00edpico es dormirse enseguida y desvelarse a las tres o cuatro.</p>
+    <p><strong>El calor.</strong> El microclima de la cama caliente aumenta los despertares y recorta el sue\u00f1o profundo. Hay una nota entera sobre esto.</p>
+    <p><strong>Ir al ba\u00f1o.</strong> Muchas veces no es la vejiga la que despierta: uno se despierta por otra cosa y, ya despierto, va al ba\u00f1o. La diferencia importa, porque tratar la vejiga no arregla lo otro.</p>
+    <p><strong>Y lo que hac\u00e9s cuando te despert\u00e1s.</strong> Mirar la hora y calcular cu\u00e1nto falta activa, y la activaci\u00f3n es lo contrario del sue\u00f1o. Esto es lo \u00fanico de la lista que pod\u00e9s cambiar esta noche.</p>
+    <div style="background:rgba(126,200,164,.12);border-left:3px solid #7EC8A4;border-radius:0 10px 10px 0;padding:12px 14px;margin-top:14px;font-size:13.5px;line-height:1.6">
+      <strong style="color:#7EC8A4">Lo que s\u00ed sirve si te desvel\u00e1s:</strong> si ven\u00eds dando vueltas m\u00e1s de un rato, levantate de la cama e and\u00e1 a otro lado con luz tenue hasta que vuelva el sue\u00f1o. Suena al rev\u00e9s y es lo que mejor funciona: lo que se est\u00e1 desarmando es la asociaci\u00f3n entre la cama y estar despierto.
     </div>
+    <p style="font-size:12px;color:rgba(244,239,229,.6);margin-top:12px;line-height:1.5">El corte de 30 minutos de vigilia intrasue\u00f1o sale de Lichstein KL et al., <em>Quantitative criteria for insomnia</em>, Behav Res Ther 2003.</p>
   `}
 ];
 

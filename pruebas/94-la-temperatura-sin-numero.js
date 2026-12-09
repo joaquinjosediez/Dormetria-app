@@ -84,3 +84,37 @@ if (ctx) {
 }
 
 r.cerrar('"18-20 °C" suena más científico que "fresco" y es al revés: el número es del aire y el sueño pasa abajo de la sábana.');
+
+// ── Y el artículo de despertares, fusionado en vez de duplicado ──────
+//
+// Al escribir el de fragmentación apareció que YA existía un artículo
+// sobre lo mismo, de 1497 caracteres. Dos artículos sobre despertares
+// nocturnos en la misma biblioteca es peor que uno: la persona lee el que
+// le toca por rotación y no sabe que hay otro que dice más.
+//
+// Se fusionaron conservando el id viejo —`despertares`— para no romper
+// nada que lo referencie.
+const rd = C.crearReporte('Despertarse de noche, en un solo artículo');
+if (ctx) {
+  const ids = vm.runInContext('PATIENT_EDU_TOPICS.map(t=>t.id)', ctx);
+  rd.seccion('Un solo artículo, no dos:');
+  rd.ok(ids.filter(x => x === 'despertares').length === 1, 'existe `despertares`');
+  rd.ok(ids.indexOf('fragmentacion') < 0, 'y no quedó un duplicado');
+  const d = vm.runInContext("PATIENT_EDU_TOPICS.find(x=>x.id==='despertares')", ctx);
+  rd.seccion('Con lo que le faltaba:');
+  rd.ok(d.body.length > 2800, 'el cuerpo creció', d.body.length + ' caracteres');
+  // El criterio real: tiempo Y frecuencia. El artículo viejo daba sólo el
+  // tiempo, y sin la frecuencia una mala noche suelta se lee como cuadro.
+  rd.ok(/treinta minutos despierto en total/.test(d.body), 'da el corte de 30 min');
+  rd.ok(/tres noches por semana/.test(d.body), 'Y la frecuencia, que es la otra mitad');
+  rd.ok(/Lichstein/.test(d.body), 'con la fuente');
+  // Tiempo total, no cantidad: es lo que distingue tres de un minuto de
+  // uno de una hora, y es por lo que el diario pregunta las dos cosas.
+  rd.ok(/tiempo total<\/em>, no cantidad de veces/.test(d.body) || /no cantidad de veces/.test(d.body),
+        'y aclara que es tiempo total, no cantidad');
+  rd.ok(/ciclos de 90 a 110 minutos/.test(d.body), 'explica por qué despertarse es normal');
+  rd.ok(/apneas fragmentan el sueño/.test(d.body), 'y nombra la causa que no se recuerda');
+  // Lo único accionable esta misma noche.
+  rd.ok(/levantate de la cama/.test(d.body), 'y termina con algo que puede hacer hoy');
+  rd.cerrar('Dos artículos sobre lo mismo: la persona lee el que le toca y no sabe que hay otro que dice más.');
+}
