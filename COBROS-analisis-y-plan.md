@@ -1,8 +1,45 @@
 # Cobros en Dormetria · análisis, precios y cómo integrarlo
 
-Agosto 2026. Todo lo que dice **[Seguro]** está verificado contra fuente;
-**[Probable]** es inferencia fuerte; **[Suposición]** es que estoy completando
-lo que falta.
+Agosto 2026, **revisado en diciembre de 2026**. Todo lo que dice **[Seguro]**
+está verificado contra fuente; **[Probable]** es inferencia fuerte;
+**[Suposición]** es que estoy completando lo que falta.
+
+---
+
+## Qué cambió desde agosto
+
+Este documento ya tenía los pasos en orden. Lo que cambió es el contexto, y
+dos de los cambios mueven el plan.
+
+**La SAS está por constituirse.** Era el cuello de botella real: el Paso 0
+—la figura fiscal— es lo que más tarda y lo único que no se puede empezar en
+paralelo. Con la SAS, el camino queda despejado y el orden de abajo se puede
+arrancar en serio.
+
+**El piloto creció.** De 92 pacientes a 112, con 10 archivados, y colegas
+usando el panel. Eso no cambia los precios pero sí la urgencia: la cuenta de
+Supabase y la de la API de Anthropic ya tienen un costo mensual que hoy sale
+de tu bolsillo.
+
+**Hay funciones nuevas que entran en los planes.** Cuando se escribió la
+tabla, el análisis de estudios con IA y los informes estructurados eran
+planes. Hoy existen los dos, y el análisis ahora lee fotos además de PDF.
+Son los dos renglones con costo marginal real — cada informe se paga por
+token—, así que son los que tienen que estar acotados por plan.
+
+**Las comisiones hay que volver a mirarlas.** [Probable] Las fuentes de 2026
+no coinciden entre sí: una comparativa da 6,29 % a 6,60 % + IVA para
+acreditación inmediata, y la página de suscripciones de Mercado Pago muestra
+escalones de 4,49 %, 3,39 % y 1,49 % + IVA según el plazo. La diferencia entre
+cobrar al instante y cobrar a 35 días es de cuatro puntos: sobre una
+suscripción mensual eso es la mitad de tu margen. **Verificalo en la página
+oficial antes de fijar el precio**, no contra este documento.
+
+**Y una que no cambió y conviene repetir:** la recomendación sigue siendo que
+**pague el profesional, no el paciente**. El paciente que llega solo hace un
+tratamiento de siete semanas y se va — eso es el tratamiento funcionando, no
+una fuga. Una suscripción mensual al paciente te pone del lado equivocado del
+incentivo: ganás más si no mejora.
 
 ---
 
@@ -161,10 +198,14 @@ no lanzar nunca.
 
 **Nada de lo demás sirve sin esto.**
 
-1. **Definir la figura fiscal.** Monotributo o responsable inscripto. Con 50
-   profesionales a $29.000 estás en ~$1.450.000/mes de facturación, y eso
-   **[Probable]** te saca de las categorías bajas del monotributo. Preguntale
-   a tu contador *antes* de fijar precios, no después.
+1. **La figura fiscal.** Con la SAS en constitución esto deja de ser una
+   pregunta abierta y pasa a ser una secuencia: CUIT de la sociedad, alta en
+   ARCA, cuenta bancaria a nombre de la SAS, y recién entonces la cuenta de
+   la pasarela **a nombre de la SAS y no tuyo**. Esto último importa más de
+   lo que parece: una cuenta de Mercado Pago a nombre personal mezcla la
+   facturación de la sociedad con la tuya y es un problema de años para
+   desarmar. Preguntale a tu contador el orden exacto *antes* de abrir
+   ninguna cuenta.
 2. **Facturación automática.** Cada cobro necesita su factura. Si lo hacés a
    mano, a los 30 clientes ya no das abasto. Hay servicios que emiten contra
    ARCA por API.
