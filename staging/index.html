@@ -32,7 +32,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer crossorigin="anonymous" onerror="window._chartFailed=true"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js" defer crossorigin="anonymous" onerror="console.warn('chartjs-adapter no cargó')"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3/dist/chartjs-plugin-annotation.min.js" defer crossorigin="anonymous"></script>
-<link rel="stylesheet" href="css/styles.css?v=stg298-c23f663e">
+<link rel="stylesheet" href="css/styles.css?v=stg299-c23f663e">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -1393,11 +1393,11 @@
 
 <!-- Modularización (paso 1): helpers de métricas de sueño en archivo aparte.
      Debe cargar ANTES del script principal para que sus funciones existan. -->
-<script src="js/dormetria-sleep-metrics.js?v=stg298-e49c20eb"></script>
-<script src="js/dormetria-motor-orientacion.js?v=stg298-12dfcf83"></script>
-<script src="js/dormetria-summary-nuevo.js?v=stg298-e82cc1d4"></script>
-<script src="js/dormetria-render-resumen.js?v=stg298-6d21577d"></script>
-<script src="js/dormetria-tcci.js?v=stg298-c3984e13"></script>
+<script src="js/dormetria-sleep-metrics.js?v=stg299-e49c20eb"></script>
+<script src="js/dormetria-motor-orientacion.js?v=stg299-12dfcf83"></script>
+<script src="js/dormetria-summary-nuevo.js?v=stg299-e82cc1d4"></script>
+<script src="js/dormetria-render-resumen.js?v=stg299-6d21577d"></script>
+<script src="js/dormetria-tcci.js?v=stg299-a5a29699"></script>
 <script>
 
 // Detect file:// protocol - CDN scripts won't load, show helpful message
@@ -1416,11 +1416,11 @@ if(window.location.protocol === 'file:'){
 
 // v20260520-final
 const SU='https://sojvsbwpqdwjuvezdhby.supabase.co';
-const APP_VERSION='stg298';
+const APP_VERSION='stg299';
 (function(){ try{
   var d=document.createElement('div'); d.id='dm-banner-entorno';
   d.style.cssText='position:fixed;top:0;left:0;right:0;z-index:99999;background:#9b1c1c;color:#fff;font:600 11.5px/1.35 system-ui,sans-serif;text-align:center;padding:6px 10px';
-  d.innerHTML='ENTORNO DE PRUEBA \u00b7 stg298 \u2014 <b>comparte la base con produccion</b>';
+  d.innerHTML='ENTORNO DE PRUEBA \u00b7 stg299 \u2014 <b>comparte la base con produccion</b>';
   function poner(){ if(!document.body) return; document.body.appendChild(d); document.body.style.paddingTop='26px'; }
   if(document.body) poner(); else document.addEventListener('DOMContentLoaded', poner);
 }catch(_){} })();
@@ -9667,7 +9667,7 @@ const PATIENT_EDU_TOPICS=[
     <p><strong>Salir a la luz por la mañana.</strong> Quince o veinte minutos afuera, aunque esté nublado. La luz de la mañana es la señal más fuerte que recibe tu reloj interno; sin ella, se atrasa solo.</p>
     <p><strong>No usar la cama para otra cosa.</strong> Ni trabajar, ni mirar el teléfono, ni dar vueltas despierto una hora. Cuanto más tiempo pasás en la cama sin dormir, más aprende tu cabeza que la cama es un lugar donde uno se queda pensando.</p>
     <p><strong>Cortar la cafeína temprano.</strong> Más abajo hay una nota entera sobre esto, pero la idea corta es que dura mucho más de lo que uno cree.</p>
-    <p><strong>Cuidar el cuarto.</strong> Fresco, oscuro y en silencio. Suena obvio y sin embargo es lo primero que se descuida.</p>
+    <p><strong>Cuidar el cuarto.</strong> Fresco, oscuro y en silencio. Fresco sin número: lo que cuenta es el microclima de abajo de la sábana, no lo que marca el termostato — hay una nota entera sobre esto. Suena obvio y sin embargo es lo primero que se descuida.</p>
     <div style="background:rgba(200,169,110,.12);border-left:3px solid #C8A96E;border-radius:0 10px 10px 0;padding:12px 14px;margin:16px 0">
       <strong style="color:#C8A96E">Lo que no funciona:</strong> quedarse en la cama «para descansar aunque no duerma». Es lo más intuitivo y lo que más sostiene el problema.
     </div>
@@ -9693,6 +9693,22 @@ const PATIENT_EDU_TOPICS=[
     <div style="background:rgba(200,169,110,.12);border-left:3px solid #C8A96E;border-radius:0 10px 10px 0;padding:12px 14px;margin:16px 0">
       <strong style="color:#C8A96E">Para probar:</strong> corté la cafeína a las 14 durante dos semanas y mirá tus propios números. La app te va a mostrar si en tu caso cambió algo.
     </div>
+  `},
+  {id:'temperatura',icon:'\u2744\ufe0f',title:'El cuarto fresco, y lo que pasa abajo de la s\u00e1bana',body:`
+    <p>De todas las recomendaciones de higiene del sue\u00f1o, la de la temperatura es la que suele venir con un n\u00famero: 18 grados, 19, 20. Ese n\u00famero es el que menos sirve, y vale explicar por qu\u00e9.</p>
+    <p><strong>Lo que de verdad importa no es el aire del cuarto.</strong> Es el aire que queda atrapado entre tu piel y las s\u00e1banas \u2014 lo que en los estudios se llama <em>microclima de la cama</em>. Ah\u00ed la temperatura se mantiene entre 31 y 35 grados casi pase lo que pase afuera, porque el acolchado y el pijama hacen de aislante. Dos personas en cuartos a temperaturas muy distintas pueden tener exactamente el mismo microclima, y dos personas en el mismo cuarto pueden tener microclimas opuestos.</p>
+    <p>Por eso un solo n\u00famero para todos no puede estar bien. Dieciocho grados con un acolchado de pluma y pijama de polar es otra cosa que dieciocho grados con una s\u00e1bana fina. Y en enero en Buenos Aires, un n\u00famero que no se puede alcanzar sin aire acondicionado no es un consejo: es una frustraci\u00f3n.</p>
+    <p><strong>Por qu\u00e9 el calor molesta tanto.</strong> Para dormirte, tu temperatura interna tiene que bajar alrededor de medio grado a un grado. El cuerpo lo consigue mandando sangre a las manos y los pies \u2014 por eso dan calor justo antes de dormirte, y por eso a algunas personas les cuesta con los pies fr\u00edos: si los vasos de las extremidades est\u00e1n cerrados, el calor no tiene por d\u00f3nde salir. Si el microclima de la cama est\u00e1 muy caliente, esa bajada no ocurre y el sue\u00f1o se fragmenta.</p>
+    <p>El calor rompe el sue\u00f1o m\u00e1s que el fr\u00edo, y de una forma particular: aumenta los despertares y recorta el sue\u00f1o profundo y el REM. El fr\u00edo tambi\u00e9n molesta, pero contra el fr\u00edo uno se tapa dormido sin despertarse; contra el calor, no hay nada que hacer dormido.</p>
+    <p><strong>Entonces, en la pr\u00e1ctica:</strong></p>
+    <p>El cuarto, <strong>fresco</strong>. M\u00e1s fresco que el resto de la casa, y m\u00e1s fresco de lo que te resultar\u00eda c\u00f3modo estando despierto y quieto: en la cama vas a estar tapado.</p>
+    <p><strong>La ropa de cama, en capas.</strong> Una capa que se pueda sacar de noche sin levantarse vale m\u00e1s que acertarle al termostato. Es lo \u00fanico que se puede corregir a mitad de la noche medio dormido.</p>
+    <p><strong>Los pies afuera.</strong> Suena a man\u00eda y es fisiolog\u00eda: la planta del pie es una de las zonas por donde el cuerpo libera calor. Sacar un pie del acolchado es un termostato bastante fino.</p>
+    <p><strong>El ba\u00f1o o la ducha caliente, una o dos horas antes.</strong> Parece contradictorio y no lo es: el agua caliente abre los vasos de la piel, y al salir el cuerpo pierde calor m\u00e1s r\u00e1pido de lo normal. Esa bajada es la se\u00f1al.</p>
+    <div style="background:rgba(126,200,164,.12);border-left:3px solid #7EC8A4;border-radius:0 10px 10px 0;padding:12px 14px;margin-top:14px;font-size:13.5px;line-height:1.6">
+      <strong style="color:#7EC8A4">C\u00f3mo saber si el tuyo est\u00e1 bien:</strong> si te despert\u00e1s transpirado, o destapado, o con el acolchado en el piso, el microclima est\u00e1 caliente aunque el cuarto marque 19. Si te despert\u00e1s hecho un ovillo, est\u00e1 fr\u00edo. El cuerpo te lo dice mejor que el term\u00f3metro.
+    </div>
+    <p style="font-size:12px;color:rgba(244,239,229,.6);margin-top:12px;line-height:1.5">Okamoto-Mizuno K, Mizuno K. <em>Effects of thermal environment on sleep and circadian rhythm.</em> J Physiol Anthropol 2012. \u00b7 Kr\u00e4uchi K, Wirz-Justice A, sobre la vasodilataci\u00f3n distal y el inicio del sue\u00f1o.</p>
   `},
   {id:'pantallas',icon:'📱',title:'Pantallas: qué se probó de verdad',body:`
     <p>Sobre esto se dicen muchas cosas, algunas bastante exageradas. Vale separar lo que está bien establecido de lo que se repite sin demasiado respaldo.</p>
@@ -12537,7 +12553,7 @@ async function showHome(){
     '🦓 Las cebras y otros animales de manada duermen por turnos: siempre hay alguno despierto vigilando leones. El sistema de guardia más antiguo del mundo.',
     '💡 Tu cama debería asociarse solo con dormir (y con el sexo). Si trabajás, comés y mirás series en la cama, tu cerebro deja de entender que ese lugar es para descansar.',
     '🐊 Los cocodrilos duermen con un ojo abierto, literalmente: la mitad del cerebro vigila mientras la otra descansa, sobre todo si hay intrusos cerca. El portero más temible.',
-    '🌡️ La temperatura ideal del cuarto para dormir ronda los 18-20°C. Más calor y tu cuerpo no logra bajar su temperatura interna, que es justo lo que necesita para entrar en sueño profundo.',
+    '🌡️ Para dormir, el cuarto tiene que estar <b>fresco</b>. No hay un número único: lo que importa no es el aire del cuarto sino el microclima de abajo de la sábana, y eso depende tanto del acolchado y del pijama como del termostato.',
     '🐅 Los tigres y leones duermen entre 18 y 20 horas por día. Cazar es agotador y comer carne da mucha energía concentrada: el resto del tiempo, a descansar como reyes.',
     '📚 La palabra \'pesadilla\' (nightmare) viene de un demonio del folclore, la \'mare\', que se sentaba sobre el pecho de los que dormían. Por eso la sensación de peso al despertar de un mal sueño.',
     '🐮 Las vacas duermen apenas unas 4 horas, y solo entran en sueño profundo si se sienten seguras y cómodas. Una vaca relajada es una vaca que confía en vos.',
@@ -30461,7 +30477,7 @@ const SLEEP_HYGIENE = [
   {id:'h1', cat:'Horarios', text:'Me acuesto y levanto a la misma hora todos los días, incluso fines de semana'},
   {id:'h2', cat:'Horarios', text:'Evito dormir siestas de más de 20 minutos'},
   {id:'h3', cat:'Ambiente', text:'Mi cuarto está oscuro — uso cortinas blackout o antifaz'},
-  {id:'h4', cat:'Ambiente', text:'La temperatura del cuarto es fresca (18-24°C); el calor excesivo interrumpe el sueño'},
+  {id:'h4', cat:'Ambiente', text:'El cuarto está fresco y la ropa de cama no da calor de más; el calor interrumpe el sueño'},
   {id:'h5', cat:'Ambiente', text:'El ambiente es silencioso; si hay ruido (incluyendo ronquidos de pareja), uso tapones o ruido blanco'},
   {id:'h6', cat:'Tecnología', text:'Apago pantallas (celular, TV, computadora) al menos 1 hora antes de dormir'},
   {id:'h7', cat:'Tecnología', text:'No uso el celular en la cama'},
