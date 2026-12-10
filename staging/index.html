@@ -32,7 +32,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer crossorigin="anonymous" onerror="window._chartFailed=true"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js" defer crossorigin="anonymous" onerror="console.warn('chartjs-adapter no cargó')"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3/dist/chartjs-plugin-annotation.min.js" defer crossorigin="anonymous"></script>
-<link rel="stylesheet" href="css/styles.css?v=stg300-c23f663e">
+<link rel="stylesheet" href="css/styles.css?v=stg301-c23f663e">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -1393,11 +1393,11 @@
 
 <!-- Modularización (paso 1): helpers de métricas de sueño en archivo aparte.
      Debe cargar ANTES del script principal para que sus funciones existan. -->
-<script src="js/dormetria-sleep-metrics.js?v=stg300-e49c20eb"></script>
-<script src="js/dormetria-motor-orientacion.js?v=stg300-12dfcf83"></script>
-<script src="js/dormetria-summary-nuevo.js?v=stg300-e82cc1d4"></script>
-<script src="js/dormetria-render-resumen.js?v=stg300-6d21577d"></script>
-<script src="js/dormetria-tcci.js?v=stg300-ba226171"></script>
+<script src="js/dormetria-sleep-metrics.js?v=stg301-e49c20eb"></script>
+<script src="js/dormetria-motor-orientacion.js?v=stg301-12dfcf83"></script>
+<script src="js/dormetria-summary-nuevo.js?v=stg301-e82cc1d4"></script>
+<script src="js/dormetria-render-resumen.js?v=stg301-6d21577d"></script>
+<script src="js/dormetria-tcci.js?v=stg301-ba226171"></script>
 <script>
 
 // Detect file:// protocol - CDN scripts won't load, show helpful message
@@ -1416,11 +1416,11 @@ if(window.location.protocol === 'file:'){
 
 // v20260520-final
 const SU='https://sojvsbwpqdwjuvezdhby.supabase.co';
-const APP_VERSION='stg300';
+const APP_VERSION='stg301';
 (function(){ try{
   var d=document.createElement('div'); d.id='dm-banner-entorno';
   d.style.cssText='position:fixed;top:0;left:0;right:0;z-index:99999;background:#9b1c1c;color:#fff;font:600 11.5px/1.35 system-ui,sans-serif;text-align:center;padding:6px 10px';
-  d.innerHTML='ENTORNO DE PRUEBA \u00b7 stg300 \u2014 <b>comparte la base con produccion</b>';
+  d.innerHTML='ENTORNO DE PRUEBA \u00b7 stg301 \u2014 <b>comparte la base con produccion</b>';
   function poner(){ if(!document.body) return; document.body.appendChild(d); document.body.style.paddingTop='26px'; }
   if(document.body) poner(); else document.addEventListener('DOMContentLoaded', poner);
 }catch(_){} })();
@@ -21650,7 +21650,7 @@ async function showDrPTab_(tab){
         <div class="dm-diary-right">
         <div class="dm-card dm-light dm-diary-acto">
           <div class="dm-card-title">🌙 Actograma — horarios de sueño</div>
-          <p style="font-size:12px;color:#6b6b76;margin-bottom:6px">Cada fila va del mediodía de ese día al mediodía del siguiente, con la medianoche al centro. <b>La fecha es la del día que empieza</b>: la siesta, el ejercicio y la cafeína de la izquierda son de ese día, y el despertar de la derecha es de la mañana siguiente.</p>
+          <p style="font-size:12px;color:#6b6b76;margin-bottom:6px">Cada fila arranca al mediodía de ese día y termina al mediodía del siguiente — o más tarde, si alguna noche se extendió, porque el eje se estira para que no quede nada cortado. <b>La fecha es la del día que empieza</b>: la siesta, el ejercicio y la cafeína de la izquierda son de ese día, y el despertar de la derecha es de la mañana siguiente.</p>
           <div class="dm-layer-bar">
             <span class="dm-layer-btn on" data-layer="exercise" onclick="toggleActoLayer('exercise',this)">🏃 Ejercicio</span>
             <span class="dm-layer-btn on" id="dr-layer-caffeine" data-layer="caffeine" onclick="toggleActoLayer('caffeine',this)">☕ Cafeína</span>
@@ -27170,7 +27170,11 @@ function showChildDiaryNew(editandoId){
     <div class="dm-paso" data-paso="2" style="display:none">
 <div class="sec-title" style="margin-top:8px">Despertares nocturnos</div>
     <div id="ch-awakening-list" style="margin-bottom:8px"></div>
-    <button type="button" onclick="addChildAwakeningRow()" style="background:none;border:1.5px dashed var(--border);border-radius:10px;padding:10px 14px;color:var(--label-2);font-size:13px;cursor:pointer;font-family:var(--font);width:100%;margin-bottom:14px">+ Agregar despertar</button>
+    <!-- Los dos botones de "agregar" del diario infantil tienen que ser el
+     MISMO botón: hacen lo mismo en dos pasos seguidos. Estaban con
+     borde, color, cuerpo y alineación distintos — uno gris de 13 px
+     centrado y el otro verde de 14 px a la izquierda. -->
+    <button type="button" onclick="addChildAwakeningRow()" style="background:none;border:1.5px dashed rgba(26,74,58,.45);border-radius:10px;padding:11px 14px;color:#1a4a3a;font-size:14px;cursor:pointer;font-family:var(--font);width:100%;text-align:left;margin-bottom:14px">+ Agregar despertar</button>
 
     ${moodRow('d-mood-night', 'Estado al despertar (mañana) 🌅')}
 
@@ -27180,7 +27184,7 @@ function showChildDiaryNew(editandoId){
     <div class="dm-paso" data-paso="3" style="display:none">
 <div class="sec-title" style="margin-top:8px">Siestas del día</div>
     <div id="siesta-list" style="margin-bottom:8px"></div>
-    <button type="button" onclick="addSiestaRow()" style="background:none;border:1.5px dashed #1a4a3a;border-radius:10px;padding:10px 14px;color:#1a4a3a;font-size:14px;cursor:pointer;font-family:var(--font);width:100%;text-align:left;margin-bottom:16px">+ Agregar siesta</button>
+    <button type="button" onclick="addSiestaRow()" style="background:none;border:1.5px dashed rgba(26,74,58,.45);border-radius:10px;padding:11px 14px;color:#1a4a3a;font-size:14px;cursor:pointer;font-family:var(--font);width:100%;text-align:left;margin-bottom:14px">+ Agregar siesta</button>
     <input type="hidden" id="d-nap-data" value="[]">
 
     
