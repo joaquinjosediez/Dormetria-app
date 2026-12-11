@@ -46,7 +46,7 @@ r.ok(/LA PARTE PELIGROSA ES UNA SOLA/.test(tcci), 'con el motivo escrito');
 r.ok(/dmTcciModo\(\) !== 'guiado'/.test(tcci),
      'y no corre para quien viene acompañado por un profesional');
 // Y el resto del programa sigue disponible.
-r.ok(/El resto del programa seguí hacien/.test(tcci),
+r.ok(/El resto del programa lo podés seguir haciendo/.test(tcci),
      'el aviso aclara que el resto del programa sigue');
 
 r.seccion('Lo que la app ya sabe, no se pregunta:');

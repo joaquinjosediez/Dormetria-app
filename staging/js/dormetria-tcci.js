@@ -1283,7 +1283,7 @@ function dmTcciAvisoRiesgo(motivos){
       motivos.map(function(m){ return '<li style="margin-bottom:4px">'+m.txt+'</li>'; }).join('')+
     '</ul>'+
     '<div style="font-size:13px;color:rgba(244,239,229,.9);line-height:1.6;margin-bottom:16px">'+
-      'El resto del programa seguí haciendolo: la psicoeducación, el control de '+
+      'El resto del programa lo podés seguir haciendo: la psicoeducación, el control de '+
       'estímulos y el trabajo sobre los pensamientos no tienen este problema.</div>'+
     '<button id="dm-seg-dir" style="width:100%;background:#7EC8A4;border:none;border-radius:12px;padding:13px;color:#0F2820;font-size:14.5px;font-weight:700;cursor:pointer;font-family:var(--font);margin-bottom:9px">Buscar un profesional</button>'+
     '<div id="dm-seg-cerrar" style="text-align:center;font-size:12.5px;color:rgba(244,239,229,.7);cursor:pointer;padding:6px">Entendido</div>'+
