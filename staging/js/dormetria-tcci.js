@@ -1081,6 +1081,222 @@ async function dmTcciSincronizarEstado(){
 }
 window.dmTcciSincronizarEstado = dmTcciSincronizarEstado;
 
+// ══ TAMIZAJE DE SEGURIDAD ANTES DE LA RESTRICCIÓN ═════════════════
+//
+// Hasta acá el programa se abría para cualquiera. Eso no es grave en seis
+// de las siete semanas y sí lo es en una.
+//
+// LA PARTE PELIGROSA ES UNA SOLA. La psicoeducación, el control de
+// estímulos, el trabajo cognitivo, la relajación y la prevención de
+// recaídas no tienen riesgo para nadie. La restricción del tiempo en cama
+// sí: produce privación de sueño A PROPÓSITO, y eso es exactamente lo que
+// descompensa algunos cuadros. Por eso la compuerta va en la semana 2 y no
+// en la puerta del programa — así se tamiza a quien lo necesita sin
+// ponerle un cuestionario delante a todo el mundo.
+//
+// QUÉ DESCOMPENSA LA PRIVACIÓN DE SUEÑO:
+//
+//   · Trastorno bipolar — es el riesgo más serio: la privación de sueño es
+//     un disparador reconocido de manía e hipomanía.
+//   · Epilepsia — baja el umbral convulsivo.
+//   · Parasomnias NREM — el rebote de sueño lento aumenta los episodios.
+//   · SAHOS sin tratar y narcolepsia — la somnolencia diurna empeora.
+//   · Conducir o manejar maquinaria como parte del trabajo — acá el riesgo
+//     no es para el paciente solo.
+//
+// Y LO QUE NO SE PREGUNTA, QUE ES LA MITAD DEL DISEÑO: tres de esas cosas
+// la app ya las sabe. Preguntar algo que el sistema ya tiene es lo que
+// vuelve tedioso un cuestionario y lo que enseña a tildar sin leer. Lo que
+// se pregunta son sólo las cuatro que no se pueden inferir de ningún dato.
+//
+// Y NO BLOQUEA: desvía. Una pantalla que dice "no podés" hace que la
+// próxima persona conteste que no a todo. Lo que hace es pedir que esa
+// semana la supervise un profesional, con el botón al directorio al lado.
+//
+// Ref.: Kyle SD et al., efectos adversos de la restricción de sueño, Sleep
+// Med Rev 2011. Edinger JD et al., AASM Clinical Practice Guideline 2021.
+const DM_TCCI_TAMIZAJE_V = 1;   // sube si cambia el texto de las preguntas
+
+// Lo que la app ya sabe. Devuelve los motivos, no un sí/no: el profesional
+// que lo lea tiene que ver de dónde salió cada uno.
+function dmTcciRiesgosConocidos(){
+  const out = [];
+  try{
+    const u = (S && (S.viewData || S.user)) || {};
+    const tags = (function(){
+      try{
+        const t = u.tags;
+        const a = (t && t.added) ? (typeof t.added==='string' ? JSON.parse(t.added) : t.added) : [];
+        return Array.isArray(a) ? a : [];
+      }catch(_){ return []; }
+    })();
+    if(tags.indexOf('narcolepsia')>=0) out.push({k:'narcolepsia', txt:'Narcolepsia marcada en la ficha'});
+    if(tags.indexOf('parasomnia')>=0)  out.push({k:'parasomnia',  txt:'Parasomnia marcada en la ficha'});
+    if(tags.indexOf('sahos')>=0)       out.push({k:'sahos',       txt:'SAHOS marcado en la ficha'});
+    // Las escalas que ya contestó.
+    const ult = {};
+    ((S && S.records) || []).forEach(function(r){
+      if(!r || !r.scale_id) return;
+      if(!ult[r.scale_id] || new Date(r.created_at) > new Date(ult[r.scale_id].created_at)) ult[r.scale_id] = r;
+    });
+    if(ult.ess && Number(ult.ess.score) >= 16)
+      out.push({k:'ess', txt:'Epworth '+ult.ess.score+'/24: somnolencia diurna severa'});
+    if(ult.stopbang && Number(ult.stopbang.score) >= 5)
+      out.push({k:'stopbang', txt:'STOP-BANG '+ult.stopbang.score+'/8: riesgo alto de apneas'});
+    // Menor de edad.
+    const dob = u.dob || (S.user && S.user.dob);
+    if(dob){
+      const edad = Math.floor((Date.now() - new Date(dob).getTime())/31557600000);
+      if(edad < 18) out.push({k:'menor', txt:'Menor de 18 años'});
+    }
+  }catch(e){ console.warn('[TCCI-TAMIZAJE] no se pudieron leer los riesgos conocidos:', (e&&e.message)||e); }
+  return out;
+}
+
+// Lo que no se puede inferir. Cuatro, y ninguna repite lo de arriba.
+const DM_TCCI_PREGUNTAS_SEG = [
+  { id:'bipolar',  t:'¿Alguna vez te diagnosticaron <b>trastorno bipolar</b>, manía o hipomanía?' },
+  { id:'epilepsia',t:'¿Tenés <b>epilepsia</b> o tuviste convulsiones?' },
+  { id:'conducir', t:'¿<b>Manejás</b> o operás maquinaria como parte de tu trabajo?' },
+  { id:'embarazo', t:'¿Estás <b>embarazada</b>?' }
+];
+
+function dmTcciTamizajeHecho(){
+  try{
+    const r = JSON.parse(localStorage.getItem('dm_tcci_seguridad')||'null');
+    return (r && r.v === DM_TCCI_TAMIZAJE_V) ? r : null;
+  }catch(_){ return null; }
+}
+
+// ¿Hay que frenar la restricción? Devuelve la lista de motivos, vacía si no.
+function dmTcciMotivosDeFreno(){
+  const out = dmTcciRiesgosConocidos().slice();
+  const r = dmTcciTamizajeHecho();
+  if(r && r.respuestas){
+    DM_TCCI_PREGUNTAS_SEG.forEach(function(p){
+      if(r.respuestas[p.id] === true){
+        out.push({k:p.id, txt:p.t.replace(/<[^>]*>/g,'')});
+      }
+    });
+  }
+  return out;
+}
+window.dmTcciMotivosDeFreno = dmTcciMotivosDeFreno;
+window.dmTcciRiesgosConocidos = dmTcciRiesgosConocidos;
+
+// La hoja. Cuatro preguntas, una pantalla, y una respuesta EXPLÍCITA de
+// "ninguna" — no un valor por defecto. Eso último es lo que convierte esto
+// en un registro y no en un formulario que se salteó: lo que protege no es
+// haber preguntado, es poder mostrar qué se preguntó, con qué texto, qué
+// contestó y cuándo.
+function dmTcciHojaSeguridad(alTerminar){
+  const old=document.getElementById('dm-seg'); if(old) old.remove();
+  const w=document.createElement('div');
+  w.id='dm-seg';
+  w.style.cssText='position:fixed;inset:0;background:rgba(6,18,13,.96);z-index:10007;overflow-y:auto;padding:22px 18px 40px';
+  const filas = DM_TCCI_PREGUNTAS_SEG.map(function(q){
+    return '<label data-q="'+q.id+'" style="display:flex;gap:12px;align-items:flex-start;'+
+      'background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:13px;'+
+      'padding:14px 15px;margin-bottom:9px;cursor:pointer">'+
+      '<input type="checkbox" style="width:19px;height:19px;flex-shrink:0;margin-top:1px;accent-color:#C8A96E">'+
+      '<span style="font-size:14px;color:rgba(244,239,229,.95);line-height:1.5">'+q.t+'</span></label>';
+  }).join('');
+  w.innerHTML = '<div style="max-width:420px;margin:0 auto">'+
+    '<div style="font-size:19px;font-weight:700;color:#fff;margin-bottom:7px">Antes de empezar la semana 2</div>'+
+    '<div style="font-size:13.5px;color:rgba(244,239,229,.9);line-height:1.6;margin-bottom:16px">'+
+      'Esta semana vas a <b>achicar el tiempo que pasás en la cama</b>. Funciona porque '+
+      'concentra el sueño, y para eso los primeros días vas a dormir menos de lo que '+
+      'dormís ahora. En la mayoría de las personas eso es incomodidad y nada más. '+
+      'En algunos cuadros no, y por eso preguntamos.</div>'+
+    filas +
+    '<label data-q="ninguna" style="display:flex;gap:12px;align-items:center;'+
+      'background:rgba(126,200,164,.1);border:1px solid rgba(126,200,164,.32);border-radius:13px;'+
+      'padding:14px 15px;margin:14px 0 6px;cursor:pointer">'+
+      '<input type="checkbox" style="width:19px;height:19px;flex-shrink:0;accent-color:#7EC8A4">'+
+      '<span style="font-size:14px;color:#fff;font-weight:600">Ninguna de estas</span></label>'+
+    '<div id="dm-seg-err" style="font-size:12.5px;color:#ff8b8b;min-height:1.2em;margin:4px 0 10px"></div>'+
+    '<button id="dm-seg-ok" style="width:100%;background:#7EC8A4;border:none;border-radius:13px;'+
+      'padding:14px;color:#0F2820;font-size:15px;font-weight:700;cursor:pointer;font-family:var(--font)">Continuar</button>'+
+    '<div id="dm-seg-cancel" style="text-align:center;font-size:12.5px;color:rgba(244,239,229,.6);'+
+      'margin-top:13px;cursor:pointer">Ahora no</div>'+
+    '<div style="font-size:11.5px;color:rgba(244,239,229,.55);line-height:1.5;margin-top:16px">'+
+      'Tus respuestas quedan en tu ficha. Si marcás alguna, el programa sigue '+
+      'disponible: lo que cambia es que esa semana conviene hacerla con un profesional.</div>'+
+  '</div>';
+  document.body.appendChild(w);
+
+  const cajas = function(){ return [].slice.call(w.querySelectorAll('input[type=checkbox]')); };
+  const ninguna = w.querySelector('[data-q="ninguna"] input');
+  // "Ninguna" y las otras son excluyentes. Sin esto se puede contestar las
+  // dos cosas y el registro queda sin significado.
+  ninguna.addEventListener('change', function(){
+    if(ninguna.checked) cajas().forEach(function(c){ if(c!==ninguna) c.checked=false; });
+  });
+  w.querySelectorAll('label[data-q]:not([data-q="ninguna"]) input').forEach(function(c){
+    c.addEventListener('change', function(){ if(c.checked) ninguna.checked=false; });
+  });
+
+  w.querySelector('#dm-seg-cancel').addEventListener('click', function(){ w.remove(); });
+  w.querySelector('#dm-seg-ok').addEventListener('click', async function(){
+    const resp = {};
+    let alguna = false;
+    DM_TCCI_PREGUNTAS_SEG.forEach(function(q){
+      const c = w.querySelector('label[data-q="'+q.id+'"] input');
+      resp[q.id] = !!(c && c.checked);
+      if(resp[q.id]) alguna = true;
+    });
+    // Nada marcado y "ninguna" sin marcar no es una respuesta: es no haber
+    // contestado. Se pide el acto explícito.
+    if(!alguna && !ninguna.checked){
+      w.querySelector('#dm-seg-err').textContent =
+        'Marcá lo que corresponda, o "Ninguna de estas" si no es tu caso.';
+      return;
+    }
+    const reg = { v:DM_TCCI_TAMIZAJE_V, fecha:new Date().toISOString(),
+                  respuestas:resp, ninguna: !alguna,
+                  // El texto exacto que se mostró. Sin esto, dentro de un año
+                  // no se puede reconstruir qué se le preguntó a esta persona.
+                  preguntas: DM_TCCI_PREGUNTAS_SEG.map(function(q){ return {id:q.id, t:q.t.replace(/<[^>]*>/g,'')}; }) };
+    try{ localStorage.setItem('dm_tcci_seguridad', JSON.stringify(reg)); }catch(_){}
+    try{ await dmTcciGuardarEncuesta('seguridad', 'seguridad', 2, reg); }catch(_){}
+    w.remove();
+    if(typeof alTerminar==='function') alTerminar(dmTcciMotivosDeFreno());
+  });
+}
+window.dmTcciHojaSeguridad = dmTcciHojaSeguridad;
+
+// Lo que ve quien marcó algo. No dice "no podés": dice qué conviene y por
+// qué, y deja el camino al directorio al lado. Una pantalla que prohibe
+// hace que la próxima persona conteste que no a todo.
+function dmTcciAvisoRiesgo(motivos){
+  const old=document.getElementById('dm-seg-av'); if(old) old.remove();
+  const w=document.createElement('div');
+  w.id='dm-seg-av';
+  w.style.cssText='position:fixed;inset:0;background:rgba(6,18,13,.94);z-index:10007;display:flex;align-items:center;justify-content:center;padding:22px';
+  w.innerHTML='<div style="max-width:400px;background:#123026;border:1px solid rgba(200,169,110,.4);border-radius:18px;padding:24px 22px">'+
+    '<div style="font-size:30px;margin-bottom:9px">\u26a0\ufe0f</div>'+
+    '<div style="font-size:17px;font-weight:700;color:#fff;margin-bottom:9px">Esta semana conviene hacerla acompañada</div>'+
+    '<div style="font-size:13.5px;color:rgba(244,239,229,.92);line-height:1.6;margin-bottom:12px">'+
+      'Achicar el tiempo en cama produce falta de sueño a propósito durante unos días. '+
+      'Por lo que nos contaste, en tu caso eso necesita que alguien lo supervise y lo ajuste:</div>'+
+    '<ul style="margin:0 0 14px;padding-left:18px;font-size:13px;color:rgba(244,239,229,.9);line-height:1.6">'+
+      motivos.map(function(m){ return '<li style="margin-bottom:4px">'+m.txt+'</li>'; }).join('')+
+    '</ul>'+
+    '<div style="font-size:13px;color:rgba(244,239,229,.9);line-height:1.6;margin-bottom:16px">'+
+      'El resto del programa seguí haciendolo: la psicoeducación, el control de '+
+      'estímulos y el trabajo sobre los pensamientos no tienen este problema.</div>'+
+    '<button id="dm-seg-dir" style="width:100%;background:#7EC8A4;border:none;border-radius:12px;padding:13px;color:#0F2820;font-size:14.5px;font-weight:700;cursor:pointer;font-family:var(--font);margin-bottom:9px">Buscar un profesional</button>'+
+    '<div id="dm-seg-cerrar" style="text-align:center;font-size:12.5px;color:rgba(244,239,229,.7);cursor:pointer;padding:6px">Entendido</div>'+
+  '</div>';
+  document.body.appendChild(w);
+  w.querySelector('#dm-seg-cerrar').addEventListener('click', function(){ w.remove(); });
+  w.querySelector('#dm-seg-dir').addEventListener('click', function(){
+    w.remove();
+    try{ if(typeof showConsultDir==='function') showConsultDir(); else showPatientCode(); }catch(_){}
+  });
+}
+window.dmTcciAvisoRiesgo = dmTcciAvisoRiesgo;
+
 function dmTcciEmpezar(){
   try{ if(!localStorage.getItem('dm_tcci_inicio')) localStorage.setItem('dm_tcci_inicio', new Date().toISOString()); }catch(_){}
   toast('Programa iniciado ✓');
@@ -1720,6 +1936,29 @@ function dmTcciMotivoCierre(n){
 function dmTcciAbrirSemana(n){
   const s=DM_TCCI_PROGRAMA.find(x=>x.n===n); if(!s) return;
   if(!dmTcciSemanaAbierta(n)){ toast(dmTcciMotivoCierre(n)); return; }
+  // ── El tamizaje de seguridad, sólo en la semana de la restricción ───
+  //
+  // Va acá y no en dmTcciEmpezar a propósito: las otras seis semanas no
+  // tienen riesgo y ponerle un cuestionario a todo el mundo en la puerta
+  // del programa es la forma más rápida de que lo tilden sin leer.
+  //
+  // Y NO frena: muestra el aviso y deja seguir. Lo que protege no es
+  // impedir el acceso —eso hace que la próxima persona mienta— sino que
+  // quede registrado qué se le dijo y cuándo.
+  if(n === 2 && dmTcciModo() !== 'guiado'){
+    if(!dmTcciTamizajeHecho()){
+      dmTcciHojaSeguridad(function(motivos){
+        if(motivos && motivos.length) dmTcciAvisoRiesgo(motivos);
+        dmTcciAbrirSemana(2);
+      });
+      return;
+    }
+    // Ya lo contestó: si hay motivos, se le recuerda una vez por sesión.
+    try{
+      const _m = dmTcciMotivosDeFreno();
+      if(_m.length && !window._dmSegAvisado){ window._dmSegAvisado = true; dmTcciAvisoRiesgo(_m); }
+    }catch(_){}
+  }
   // Una sola pregunta antes de abrir la semana, la primera vez que entra.
   // No es burocracia: una tarea conductual que se empieza sin decidirla se
   // abandona en tres días, y el número te dice a vos dónde esperar eso.

@@ -64,7 +64,8 @@ r.ok(/dmEduAplica\(t,_perfil\)/.test(lect),
      'el material de la semana respeta el mismo filtro de edad y sexo');
 
 const D = html.indexOf('function dmTcciAbrirSemana(n){', html.indexOf('function dmTcciLecturasHtml('));
-const det = html.slice(D, D + 4200);
+const F = html.indexOf('\nfunction ', D + 10);
+const det = html.slice(D, F > 0 ? F : D + 12000);
 r.ok(/dmTcciBanner\(s\)/.test(det),   'la imagen va arriba, en el detalle de la semana');
 r.ok(/dmTcciLecturasHtml\(s\)/.test(det), 'y las lecturas abajo');
 
