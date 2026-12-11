@@ -68,7 +68,7 @@ const ctx = C.appEvaluada();
 r.ok(!!ctx, 'la app se evalúa entera');
 if (ctx) {
   const qs = vm.runInContext('DM_TCCI_PREGUNTAS_SEG.map(q=>q.id)', ctx);
-  r.ok(qs.length === 4, 'son cuatro', qs.join(' '));
+  r.ok(qs.length === 6, 'son seis', qs.join(' '));
   // Bipolar es el riesgo más serio: la privación de sueño es un disparador
   // reconocido de manía.
   r.ok(qs.indexOf('bipolar') >= 0, 'bipolar, que es el más serio');
@@ -81,6 +81,39 @@ if (ctx) {
        'y ninguna repite lo que la app ya sabe');
   r.ok(/Kyle SD/.test(tcci) && /AASM Clinical Practice Guideline 2021/.test(tcci),
        'con las fuentes de los efectos adversos de la restricción');
+
+  // ── Y las dos que preguntan por el MECANISMO ──────────────────────
+  //
+  // "¿Y si no sabe que es bipolar?" La tentación es poner el MDQ. No se
+  // pone: en población general su valor predictivo positivo se desploma
+  // —3,3 % en una muestra comunitaria reciente, 15 a 43 % según la
+  // revisión— porque el trastorno es poco frecuente. Y sus falsos
+  // positivos se asocian a TEPT, trastorno límite, consumo y abuso
+  // infantil, todo sobrerrepresentado entre quienes consultan por
+  // insomnio: acá andaría PEOR que el promedio.
+  //
+  // La pregunta clínica no es "¿tiene bipolar?" sino "¿es seguro
+  // restringirle el sueño?". Esa segunda tiene un tamizaje más corto y
+  // mejor dirigido: el mecanismo.
+  r.ok(qs.indexOf('manialike') >= 0,
+       'necesidad reducida de sueño: dormir poco varios días sin cansarse');
+  r.ok(qs.indexOf('crisis') >= 0,
+       'y los rastros de una crisis nocturna no presenciada');
+  r.ok(/MDQ/.test(tcci) && /3,3 %/.test(tcci),
+       'con el motivo de por qué no va el MDQ, y el número');
+  r.ok(/es generar da\u00f1o para tener un papel/.test(tcci),
+       'y el criterio: una escala con ese VPP hace daño para tener un papel');
+  r.ok(/lengua tiene alta especificidad/.test(tcci),
+       'y por qué esos rastros y no otros');
+
+  // El motivo que se MUESTRA no puede ser la pregunta entera: en una lista
+  // de motivos se leería como un diagnóstico.
+  const mot = vm.runInContext(
+    "DM_TCCI_PREGUNTAS_SEG.filter(q=>q.motivo).map(q=>q.motivo)", ctx);
+  r.ok(mot.length === 2, 'las dos de mecanismo tienen un motivo propio', mot.join(' · '));
+  r.ok(!mot.some(m => /bipolar|epilep|convulsi/i.test(m)),
+       'y ninguno nombra un diagnóstico', mot.join(' · '));
+  r.ok(/p\.motivo \|\| p\.t\.replace/.test(tcci), 'y el aviso usa ese motivo');
 }
 
 r.seccion('Y lo que cubre: el registro, no la pregunta:');

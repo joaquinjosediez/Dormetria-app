@@ -1153,10 +1153,55 @@ function dmTcciRiesgosConocidos(){
   return out;
 }
 
-// Lo que no se puede inferir. Cuatro, y ninguna repite lo de arriba.
+// Lo que no se puede inferir.
+//
+// ── Por qué acá NO va una escala de tamizaje ─────────────────────
+//
+// La pregunta obvia es: ¿y si la persona no sabe que es bipolar? Hay un
+// instrumento para eso —el MDQ, validado y disponible en español— y la
+// tentación de ponerlo es fuerte. No se pone, y el motivo es un número.
+//
+// El MDQ funciona razonablemente en pacientes psiquiátricos ambulatorios.
+// En población general su valor predictivo positivo se desploma porque el
+// trastorno es poco frecuente: en una muestra comunitaria reciente dio
+// 3,3 % — o sea que de cada 30 personas marcadas, una la tiene. Las
+// revisiones dan entre 15 % y 43 % según la muestra y el corte, y todas
+// coinciden en que en población general es mucho peor que en consultorio.
+//
+// Y hay algo peor para NUESTRA población en particular: los falsos
+// positivos del MDQ se asocian a TEPT, trastorno límite, consumo de
+// sustancias y antecedentes de abuso infantil — todo sobrerrepresentado
+// entre quienes consultan por insomnio. Acá el MDQ andaría PEOR que el
+// promedio, no mejor.
+//
+// Poner una escala así significa decirle a mucha gente que podría tener
+// un trastorno bipolar cuando casi ninguna lo tiene. Eso no es cubrirse:
+// es generar daño para tener un papel.
+//
+// ── Lo que sí se hace: preguntar por el MECANISMO ────────────────
+//
+// La pregunta clínica acá no es "¿esta persona tiene trastorno bipolar?".
+// Es "¿es seguro restringirle el sueño?". Son dos preguntas distintas, y
+// la segunda tiene un tamizaje mucho mejor y mucho más corto.
+//
+//   · Para el riesgo maníaco, el síntoma cardinal es la NECESIDAD REDUCIDA
+//     de sueño: dormir poco varios días y no cansarse. Eso es exactamente
+//     la interacción que nos preocupa, y es algo que la persona puede
+//     contestar sin tener diagnóstico.
+//   · Para una convulsión nocturna no presenciada, lo que la persona SÍ
+//     puede saber son los rastros: lengua mordida al despertar, cama
+//     mojada, dolores musculares sin explicación. La mordedura lateral de
+//     lengua tiene alta especificidad para crisis tónico-clónicas.
+//
+// Dos preguntas más, la misma pantalla, y ninguna le dice a nadie que
+// podría tener un diagnóstico.
 const DM_TCCI_PREGUNTAS_SEG = [
   { id:'bipolar',  t:'¿Alguna vez te diagnosticaron <b>trastorno bipolar</b>, manía o hipomanía?' },
+  { id:'manialike',t:'¿Alguna vez pasaste <b>varios días durmiendo muy poco</b> y, en lugar de sentirte cansado/a, te sentiste con mucha energía o acelerado/a?',
+                   motivo:'Episodios de dormir poco sin cansancio' },
   { id:'epilepsia',t:'¿Tenés <b>epilepsia</b> o tuviste convulsiones?' },
+  { id:'crisis',   t:'¿Alguna vez te despertaste con la <b>lengua mordida</b>, con la cama mojada, o con dolores musculares que no supiste explicar?',
+                   motivo:'Signos de un posible episodio nocturno no presenciado' },
   { id:'conducir', t:'¿<b>Manejás</b> o operás maquinaria como parte de tu trabajo?' },
   { id:'embarazo', t:'¿Estás <b>embarazada</b>?' }
 ];
@@ -1175,7 +1220,11 @@ function dmTcciMotivosDeFreno(){
   if(r && r.respuestas){
     DM_TCCI_PREGUNTAS_SEG.forEach(function(p){
       if(r.respuestas[p.id] === true){
-        out.push({k:p.id, txt:p.t.replace(/<[^>]*>/g,'')});
+        // Para las preguntas de mecanismo se muestra un motivo NEUTRO, no
+        // la pregunta entera: "¿alguna vez dormiste poco y te sentiste
+        // acelerado?" en una lista de motivos se lee como un diagnóstico,
+        // y no lo es.
+        out.push({k:p.id, txt: p.motivo || p.t.replace(/<[^>]*>/g,'')});
       }
     });
   }
