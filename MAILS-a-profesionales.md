@@ -36,10 +36,22 @@ mayoría: de 21 registrados, 15 están en cero.
 
 **Cuándo.** Una sola vez, a los 7 días del alta. No se repite.
 
-**Qué tiene que lograr.** Que carguen el primero. Nada más. No explicar las
-funciones, no vender el panel: el que no cargó un paciente todavía no tiene
-dónde ver nada, así que contarle las métricas es describirle una pantalla
-vacía.
+**Qué tiene que lograr.** Que carguen el primero. Nada más.
+
+**Y una corrección al borrador anterior, que decía algo falso.** Decía
+*"a partir de la primera noche que cargue vas a ver su diario, su actograma
+y sus métricas"*. No es cierto, y los umbrales no son uno solo:
+
+| | **Desde** |
+|---|---|
+| El diario cargado y el actograma | la 1ª noche |
+| El score de sueño y sus tres pilares | la 3ª |
+| Regularidad, SRI y el horario recomendado | la 5ª |
+| Las comparaciones de hábitos | ~14 |
+
+Prometer en un mail algo que la app hace recién a la quinta noche es la
+forma más segura de que el profesional entre, no lo vea y concluya que no
+funciona. En un mail de captación eso cuesta el doble.
 
 > **Asunto:** Tu cuenta de Dormetria está lista — falta el primer paciente
 >
@@ -58,9 +70,19 @@ vacía.
 > llega una invitación para elegir su contraseña y a partir de ahí registra
 > desde el teléfono.
 >
-> A partir de la primera noche que cargue vas a ver su diario, su actograma
-> y sus métricas. Antes de eso la app no tiene mucho para mostrarte, y es
-> probable que ése sea el motivo por el que no volviste.
+> Desde la primera noche que cargue vas a ver su diario y su actograma. El
+> score de sueño aparece a la tercera noche, y el horario recomendado y la
+> regularidad a la quinta: el programa necesita unos días de registro antes
+> de poder decir algo serio.
+>
+> **Mientras tanto no hace falta esperar a nadie.** Cuando entres a
+> "Pacientes" vas a encontrar **ocho fichas de ejemplo** ya cargadas, con
+> ocho semanas de diario cada una y el cartel EJEMPLO al lado del nombre.
+> Están para que veas cómo se ve todo con datos de verdad: hay un insomnio
+> de conciliación, un SAHOS, un síndrome de piernas inquietas, una
+> cronodisrupción de adolescente, una narcolepsia, un caso pedíátrico y un
+> control sin patología — que es el que muestra que la app también sabe
+> decir que alguien duerme bien. Abrilas, revolvelas, no se rompe nada.
 >
 > Si algo no funcionó o te trabaste en algún lado, respondeme este mail y
 > lo vemos. Me sirve más saber qué falló que que lo dejes pasar.
@@ -73,8 +95,11 @@ vacía.
 ### Lo que deliberadamente NO dice
 
 - No dice "te extrañamos" ni nada parecido.
-- No lista funciones. El que no tiene pacientes no puede usarlas.
+- No lista funciones en abstracto. En vez de eso manda a los ocho casos de
+  ejemplo, que es la única forma de mostrar algo sin pedirle nada a cambio.
 - No pone fecha límite ni urgencia inventada.
+- **Y no promete plazos que la app no cumple.** El borrador anterior decía
+  "desde la primera noche" y era falso.
 - Pide respuesta, y eso es a propósito: **la información de por qué no
   arrancaron vale más que la conversión**. Con 15 en cero, lo que hace falta
   saber es si el problema es el flujo, el tiempo o que no les interesó.
