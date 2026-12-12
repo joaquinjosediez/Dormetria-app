@@ -32,7 +32,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer crossorigin="anonymous" onerror="window._chartFailed=true"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js" defer crossorigin="anonymous" onerror="console.warn('chartjs-adapter no cargó')"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3/dist/chartjs-plugin-annotation.min.js" defer crossorigin="anonymous"></script>
-<link rel="stylesheet" href="css/styles.css?v=stg304-c23f663e">
+<link rel="stylesheet" href="css/styles.css?v=stg305-c23f663e">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -1393,11 +1393,11 @@
 
 <!-- Modularización (paso 1): helpers de métricas de sueño en archivo aparte.
      Debe cargar ANTES del script principal para que sus funciones existan. -->
-<script src="js/dormetria-sleep-metrics.js?v=stg304-e49c20eb"></script>
-<script src="js/dormetria-motor-orientacion.js?v=stg304-12dfcf83"></script>
-<script src="js/dormetria-summary-nuevo.js?v=stg304-e82cc1d4"></script>
-<script src="js/dormetria-render-resumen.js?v=stg304-6d21577d"></script>
-<script src="js/dormetria-tcci.js?v=stg304-f6415a93"></script>
+<script src="js/dormetria-sleep-metrics.js?v=stg305-e49c20eb"></script>
+<script src="js/dormetria-motor-orientacion.js?v=stg305-12dfcf83"></script>
+<script src="js/dormetria-summary-nuevo.js?v=stg305-e82cc1d4"></script>
+<script src="js/dormetria-render-resumen.js?v=stg305-6d21577d"></script>
+<script src="js/dormetria-tcci.js?v=stg305-f6415a93"></script>
 <script>
 
 // Detect file:// protocol - CDN scripts won't load, show helpful message
@@ -1416,11 +1416,11 @@ if(window.location.protocol === 'file:'){
 
 // v20260520-final
 const SU='https://sojvsbwpqdwjuvezdhby.supabase.co';
-const APP_VERSION='stg304';
+const APP_VERSION='stg305';
 (function(){ try{
   var d=document.createElement('div'); d.id='dm-banner-entorno';
   d.style.cssText='position:fixed;top:0;left:0;right:0;z-index:99999;background:#9b1c1c;color:#fff;font:600 11.5px/1.35 system-ui,sans-serif;text-align:center;padding:6px 10px';
-  d.innerHTML='ENTORNO DE PRUEBA \u00b7 stg304 \u2014 <b>comparte la base con produccion</b>';
+  d.innerHTML='ENTORNO DE PRUEBA \u00b7 stg305 \u2014 <b>comparte la base con produccion</b>';
   function poner(){ if(!document.body) return; document.body.appendChild(d); document.body.style.paddingTop='26px'; }
   if(document.body) poner(); else document.addEventListener('DOMContentLoaded', poner);
 }catch(_){} })();
@@ -5263,6 +5263,13 @@ async function loadAdminTab(tab){
         window._admDiasDoc = _dias;
         window._admUltIngreso = _ultAcc;
         window._admHayAccesos = (_ac||[]).length > 0;
+        // Desde cuándo hay registro. Es el denominador de "Días de uso": sin
+        // él, "14 días" no se puede leer — 14 de 20 es alguien enganchado y
+        // 14 de 300 es alguien que se fue, y es el mismo número.
+        window._admAccesosDesde = (_ac||[]).reduce(function(a,r){
+          const d = r && r.dia; if(!d) return a;
+          return (!a || d < a) ? d : a;
+        }, null);
       }catch(e){
         window._admDiasDoc = {}; window._admUltIngreso = {}; window._admHayAccesos = false;
         console.warn('[ADMIN] accesos_diarios:', e && e.message);
@@ -5331,8 +5338,17 @@ async function loadAdminTab(tab){
                    && window._admCarteraServidor[String(email||'').toLowerCase()];
         if(_srv){
           const _n = Number(_srv.pacientes)||0;
-          if(_n < DM_ADM_MIN) return { estado:'pocos', n:_n };
+          // Con pocos pacientes NO se muestra un porcentaje —"33 %" sobre
+          // tres se lee como un dato y no lo es— pero tampoco un guión:
+          // el guión esconde justo la pregunta que uno va a hacerse ("esta
+          // psiquiatra tiene 4 pacientes, ¿la están usando?"). Se muestra
+          // la fracción, que no tiene la falsa precisión del porcentaje.
+          if(_n < DM_ADM_MIN) return { estado:'pocos', n:_n,
+                   activaronN:   Number(_srv.activaron)||0,
+                   sostuvieronN: Number(_srv.sostuvieron)||0 };
           return { estado:'ok', n:_n,
+                   activaronN:   Number(_srv.activaron)||0,
+                   sostuvieronN: Number(_srv.sostuvieron)||0,
                    activaron:   Math.round((Number(_srv.activaron)||0)   / _n * 100),
                    sostuvieron: Math.round((Number(_srv.sostuvieron)||0) / _n * 100) };
         }
@@ -5341,8 +5357,14 @@ async function loadAdminTab(tab){
                       .filter(function(p){ return !_demoSet[p]; });
         const noches = window._admNochesPorPaciente;
         if(noches === null) return { estado:'sin-datos' };
-        if(pac.length < DM_ADM_MIN) return { estado:'pocos', n:pac.length };
         let activaron = 0, sostuvieron = 0;
+        pac.forEach(function(p){
+          const n = noches[p] || 0;
+          if(n >= 1)  activaron++;
+          if(n >= 14) sostuvieron++;
+        });
+        if(pac.length < DM_ADM_MIN) return { estado:'pocos', n:pac.length,
+                 activaronN:activaron, sostuvieronN:sostuvieron };
         pac.forEach(function(p){
           const n = noches[p] || 0;
           if(n >= 1)  activaron++;
@@ -5357,7 +5379,14 @@ async function loadAdminTab(tab){
       window._dmCeldaCartera = function(email, campo){
         const c = window._dmCarteraDoc(email);
         if(c.estado === 'sin-datos') return '<span title="No se pudieron leer los diarios" style="color:#94a3b8">?</span>';
-        if(c.estado === 'pocos')     return '<span title="'+c.n+' paciente'+(c.n===1?'':'s')+' — hacen falta '+DM_ADM_MIN+' para mostrar un porcentaje" style="color:#94a3b8">—</span>';
+        if(c.estado === 'pocos'){
+          const _k = (campo==='activaron') ? c.activaronN : c.sostuvieronN;
+          if(_k == null) return '<span style="color:var(--label-3)">—</span>';
+          const _c = _k >= c.n ? '#15803d' : _k > 0 ? '#92400e' : '#991b1b';
+          return '<span title="Con menos de '+DM_ADM_MIN+' pacientes no se muestra porcentaje: '+
+            'sobre tan pocos, un \u00ab50 %\u00bb se lee como un dato y no lo es." '+
+            'style="font-weight:700;color:'+_c+'">'+_k+' de '+c.n+'</span>';
+        }
         const v = c[campo];
         const col = v >= 70 ? '#15803d' : v >= 40 ? '#92400e' : '#991b1b';
         return '<span style="font-weight:700;color:'+col+'">'+v+'%</span>'+
@@ -5421,10 +5450,10 @@ const _specL={psychiatry:'Psiquiatría',neurology:'Neurología',pneumology:'Neum
         '<th style="padding:8px;text-align:center;border-bottom:1px solid var(--sep-opaque)">Pacientes</th>'+
         '<th style="padding:8px;text-align:center;border-bottom:1px solid var(--sep-opaque)" title="Porcentaje de sus pacientes que registró al menos una noche">Activaron</th>'+
         '<th style="padding:8px;text-align:center;border-bottom:1px solid var(--sep-opaque)" title="Porcentaje de sus pacientes que llegó a 14 noches registradas">14+ noches</th>'+
-        '<th style="padding:8px;text-align:center;border-bottom:1px solid var(--sep-opaque)">Días que entró</th>'+
+        '<th style="padding:8px;text-align:center;border-bottom:1px solid var(--sep-opaque)" title="Días distintos en que abrió la app, sobre los que lleva desde que se anota el registro">Días de uso</th>'+
         '<th style="padding:8px;text-align:center;border-bottom:1px solid var(--sep-opaque)">Último ingreso</th>'+
-        '<th style="padding:8px;text-align:center;border-bottom:1px solid var(--sep-opaque)">Tiempo de uso</th>'+
-        '<th style="padding:8px;text-align:center;border-bottom:1px solid var(--sep-opaque)" title="Última escala que le sugirió a un paciente. No es actividad general.">Última sugerencia</th>'+
+        
+        
         '<th style="padding:8px;text-align:left;border-bottom:1px solid var(--sep-opaque)">Alta</th>'+
         '</tr></thead><tbody>'+
         docs.map(d=>{
@@ -5449,8 +5478,19 @@ const _specL={psychiatry:'Psiquiatría',neurology:'Neurología',pneumology:'Neum
             <td style="padding:8px;text-align:center;font-weight:700;color:var(--label)">${(function(){
               const k = String(d.email||'').toLowerCase();
               const n = (window._admDiasDoc||{})[k] || 0;
-              if(n) return n + (n===1?' día':' días');
-              return '<span style="color:var(--label-3);font-weight:400">—</span>';
+              // El denominador arranca en el más TARDE de los dos: el alta del
+              // profesional o el día en que se instaló el registro. Dividir por
+              // días que nadie contó inventa un total.
+              const _ini = window._admAccesosDesde ? new Date(window._admAccesosDesde+'T12:00:00') : null;
+              const _alta = d.created_at ? new Date(d.created_at) : null;
+              const _base = (_ini && _alta) ? (_alta > _ini ? _alta : _ini) : (_alta || _ini);
+              const _tot = _base ? Math.max(1, Math.round((Date.now()-_base)/86400000)) : null;
+              if(!n) return '<span style="color:var(--label-3);font-weight:400">—</span>';
+              if(!_tot) return n + (n===1?' día':' días');
+              const _p = n/_tot;
+              const _c = _p >= .5 ? '#15803d' : _p >= .2 ? '#92400e' : '#991b1b';
+              return '<span style="color:'+_c+'" title="Abrió la app '+n+' días distintos de los '+_tot+' que lleva desde que se anota el registro">'+n+'</span>'+
+                     '<span style="color:var(--label-3);font-weight:400;font-size:11px"> de '+_tot+'</span>';
             })()}</td>
             <td style="padding:8px;text-align:center">${(function(){
               const k = String(d.email||'').toLowerCase();
@@ -5460,8 +5500,14 @@ const _specL={psychiatry:'Psiquiatría',neurology:'Neurología',pneumology:'Neum
               const col = dias <= 2 ? '#15803d' : dias <= 14 ? '#b45309' : '#991b1b';
               return '<span style="color:'+col+';font-weight:600">'+dmDesdeCuando(u)+'</span>';
             })()}</td>
-            <td style="padding:8px;text-align:center;color:var(--label-3)">${dmTiempoDeUso(d.created_at, (window._admUltIngreso||{})[String(d.email||'').toLowerCase()] || d.last_seen || (window._admUltDoc||{})[String(d.email||'').toLowerCase()])}</td>
-            <td style="padding:8px;text-align:center;color:var(--label-3)">${dmFechaCorta((window._admUltDoc||{})[String(d.email||'').toLowerCase()])}</td>
+            <!-- "Tiempo de uso" se fue de acá: medía el LAPSO entre el alta y el
+                 último ingreso, no días usados. Con "Días de uso" anclado a su
+                 total esa pregunta ya está contestada, y el lapso también sale
+                 de la columna "Alta". (Sigue en la tabla de pacientes.) -->
+            <!-- "Última sugerencia" se fue: quedaba en "—" para casi todos, y eso NO
+                 significa inactividad —se puede entrar todos los días, cargar
+                 pacientes y leer diarios sin sugerir una sola escala—. Una columna
+                 vacía que se lee como abandono es peor que no tenerla. -->
             <td style="padding:8px;color:var(--label-3)">${d.created_at?new Date(d.created_at).toLocaleDateString('es-AR',{day:'2-digit',month:'short',year:'2-digit'}):'—'}</td>
           </tr>`;
         }).join('')+'</tbody></table></div>'+ _notaColumnas +
