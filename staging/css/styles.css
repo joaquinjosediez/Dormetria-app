@@ -6611,3 +6611,17 @@ body.dr-desktop #dr-abajo-slot .dm-card{ max-width:none; }
 /* Con noche y día mudados a su propia fila, el contenedor original queda
    vacío: sin esto aporta un hueco de 12 px (el gap de la columna). */
 #dr-clinical-metrics:empty{ display:none !important; }
+
+/* ── Ordenar una tabla por el título de la columna ───────────────────
+   El indicador se reserva el espacio SIEMPRE (un ⇅ tenue cuando la
+   columna no está ordenada): si no, el encabezado cambia de ancho al
+   primer clic y la tabla entera se corre. */
+.dm-th-ord{ cursor:pointer; user-select:none; -webkit-user-select:none;
+            position:relative; padding-right:18px !important; }
+.dm-th-ord:hover{ background:rgba(45,107,85,.10); }
+.dm-th-ord:focus-visible{ outline:2px solid #7EC8A4; outline-offset:-2px; }
+.dm-th-ord::after{ content:'⇅'; position:absolute; right:5px; top:50%;
+                   transform:translateY(-50%); font-size:10px;
+                   color:var(--label-3,#94a3b8); opacity:.45; }
+.dm-th-ord.dm-ord-asc::after{ content:'▲'; opacity:1; color:#2D6B55; font-size:8px; }
+.dm-th-ord.dm-ord-desc::after{ content:'▼'; opacity:1; color:#2D6B55; font-size:8px; }

@@ -32,7 +32,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer crossorigin="anonymous" onerror="window._chartFailed=true"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js" defer crossorigin="anonymous" onerror="console.warn('chartjs-adapter no cargó')"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3/dist/chartjs-plugin-annotation.min.js" defer crossorigin="anonymous"></script>
-<link rel="stylesheet" href="css/styles.css?v=stg305-c23f663e">
+<link rel="stylesheet" href="css/styles.css?v=stg305-2b39cf81">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -1398,6 +1398,7 @@
 <script src="js/dormetria-summary-nuevo.js?v=stg305-e82cc1d4"></script>
 <script src="js/dormetria-render-resumen.js?v=stg305-6d21577d"></script>
 <script src="js/dormetria-tcci.js?v=stg305-f6415a93"></script>
+<script src="js/dormetria-tabla-orden.js?v=stg305-634bff20"></script>
 <script>
 
 // Detect file:// protocol - CDN scripts won't load, show helpful message
@@ -1417,13 +1418,15 @@ if(window.location.protocol === 'file:'){
 // v20260520-final
 const SU='https://sojvsbwpqdwjuvezdhby.supabase.co';
 const APP_VERSION='stg305';
-(function(){ try{
-  var d=document.createElement('div'); d.id='dm-banner-entorno';
-  d.style.cssText='position:fixed;top:0;left:0;right:0;z-index:99999;background:#9b1c1c;color:#fff;font:600 11.5px/1.35 system-ui,sans-serif;text-align:center;padding:6px 10px';
-  d.innerHTML='ENTORNO DE PRUEBA \u00b7 stg305 \u2014 <b>comparte la base con produccion</b>';
-  function poner(){ if(!document.body) return; document.body.appendChild(d); document.body.style.paddingTop='26px'; }
-  if(document.body) poner(); else document.addEventListener('DOMContentLoaded', poner);
-}catch(_){} })();
+
+// BANNER DE STAGING. Esta copia apunta al MISMO proyecto de Supabase
+// que produccion: lo que se guarde aca toca datos de pacientes reales.
+try{document.addEventListener('DOMContentLoaded',function(){
+  var b=document.createElement('div');
+  b.style.cssText='position:fixed;top:0;left:0;right:0;z-index:99999;background:#991b1b;color:#fff;font:600 12px/1.4 system-ui,sans-serif;text-align:center;padding:5px 8px;letter-spacing:.02em';
+  b.textContent='STAGING \u2014 misma base que producci\u00f3n. Prob\u00e1 solo con cuentas demo.';
+  document.body.appendChild(b);
+});}catch(_){}
 
 // ─── PWA: registro del service worker e instalación ───
 // ─── PUSH TERCIARIZADO (OneSignal) ────────────────────────────────────────
@@ -5253,11 +5256,17 @@ async function loadAdminTab(tab){
       // Ingresos de verdad: una fila por persona y por día.
       try{
         const _ac = await db.get('accesos_diarios?select=email,dia,veces,ultimo&order=dia.desc&limit=20000');
-        const _dias = {}, _ultAcc = {};
+        // DIAS DISTINTOS, NO FILAS. Antes era (_dias[k]||0)+1 por fila, que
+        // asume una fila por persona y por dia. No es asi: hay duplicados en
+        // accesos_diarios, y por eso salia "27 de 26" —mas dias usados que
+        // dias transcurridos, que es imposible y delataba el conteo—. Se
+        // cuenta el par email|dia una sola vez.
+        const _vistos = {}, _dias = {}, _ultAcc = {};
         (_ac||[]).forEach(function(r){
-          if(!r || !r.email) return;
+          if(!r || !r.email || !r.dia) return;
           const k = String(r.email).toLowerCase();
-          _dias[k] = (_dias[k]||0) + 1;
+          const par = k + '|' + r.dia;
+          if(!_vistos[par]){ _vistos[par] = 1; _dias[k] = (_dias[k]||0) + 1; }
           if(!_ultAcc[k] || (r.ultimo||r.dia) > _ultAcc[k]) _ultAcc[k] = r.ultimo || r.dia;
         });
         window._admDiasDoc = _dias;
@@ -5365,13 +5374,13 @@ async function loadAdminTab(tab){
         });
         if(pac.length < DM_ADM_MIN) return { estado:'pocos', n:pac.length,
                  activaronN:activaron, sostuvieronN:sostuvieron };
-        pac.forEach(function(p){
-          const n = noches[p] || 0;
-          if(n >= 1)  activaron++;
-          if(n >= 14) sostuvieron++;
-        });
+        // ACA HABIA UN SEGUNDO forEach IDENTICO que volvia a sumar sobre los
+        // mismos contadores: con 5 pacientes o mas, los porcentajes salian al
+        // doble y podian pasar de 100. Solo se veia en el camino sin
+        // servidor, por eso no habia saltado todavia.
         return {
           estado:'ok', n:pac.length,
+          activaronN:activaron, sostuvieronN:sostuvieron,
           activaron:  Math.round(activaron  / pac.length * 100),
           sostuvieron:Math.round(sostuvieron / pac.length * 100)
         };
@@ -5382,6 +5391,10 @@ async function loadAdminTab(tab){
         if(c.estado === 'pocos'){
           const _k = (campo==='activaron') ? c.activaronN : c.sostuvieronN;
           if(_k == null) return '<span style="color:var(--label-3)">—</span>';
+          // Sin pacientes no hay nada que medir. "0 de 0" es ruido: ocupa el
+          // lugar de un dato, se lee como un resultado malo y no es ninguno.
+          // La columna "Pacientes", al lado, ya dice que tiene cero.
+          if(!c.n) return '<span style="color:var(--label-3);font-weight:400">—</span>';
           const _c = _k >= c.n ? '#15803d' : _k > 0 ? '#92400e' : '#991b1b';
           return '<span title="Con menos de '+DM_ADM_MIN+' pacientes no se muestra porcentaje: '+
             'sobre tan pocos, un \u00ab50 %\u00bb se lee como un dato y no lo es." '+
@@ -5450,7 +5463,11 @@ const _specL={psychiatry:'Psiquiatría',neurology:'Neurología',pneumology:'Neum
         '<th style="padding:8px;text-align:center;border-bottom:1px solid var(--sep-opaque)">Pacientes</th>'+
         '<th style="padding:8px;text-align:center;border-bottom:1px solid var(--sep-opaque)" title="Porcentaje de sus pacientes que registró al menos una noche">Activaron</th>'+
         '<th style="padding:8px;text-align:center;border-bottom:1px solid var(--sep-opaque)" title="Porcentaje de sus pacientes que llegó a 14 noches registradas">14+ noches</th>'+
-        '<th style="padding:8px;text-align:center;border-bottom:1px solid var(--sep-opaque)" title="Días distintos en que abrió la app, sobre los que lleva desde que se anota el registro">Días de uso</th>'+
+        '<th style="padding:8px;text-align:center;border-bottom:1px solid var(--sep-opaque)" title="Días distintos en que abrió la app, sobre los días que lleva desde su alta o desde que se instaló el registro, lo que sea más tarde">Días de uso'+
+          (window._admAccesosDesde
+            ? '<div style="font-weight:400;font-size:10px;color:var(--label-3);margin-top:1px">registro desde el '+
+              new Date(window._admAccesosDesde+'T12:00:00').toLocaleDateString('es-AR',{day:'numeric',month:'short'})+'</div>'
+            : '')+'</th>'+
         '<th style="padding:8px;text-align:center;border-bottom:1px solid var(--sep-opaque)">Último ingreso</th>'+
         
         
@@ -5465,10 +5482,10 @@ const _specL={psychiatry:'Psiquiatría',neurology:'Neurología',pneumology:'Neum
             :_pend?'<span style="background:#fef3c7;color:#92400e;padding:2px 6px;border-radius:4px;font-size:10px">⏳ Pendiente</span>'
             :'<span style="background:#f1f5f9;color:#64748b;padding:2px 6px;border-radius:4px;font-size:10px">No solicitó</span>';
           return `<tr style="border-bottom:1px solid var(--sep-opaque)">
-            <td style="padding:8px"><div style="font-weight:600">${d.name} ${d.lname||''}</div><div style="color:var(--label-3);font-size:11px">${d.email}</div></td>
+            <td style="padding:8px" data-orden="${escHtml(((d.lname||'')+' '+(d.name||'')).trim().toLowerCase()||String(d.email||''))}"><div style="font-weight:600">${d.name} ${d.lname||''}</div><div style="color:var(--label-3);font-size:11px">${d.email}</div></td>
             <td style="padding:8px;color:var(--label-2)">${_specL[d.specialty]||d.specialty||'—'}</td>
-            <td style="padding:8px;text-align:center">${badge}</td>
-            <td style="padding:8px;text-align:center;color:var(--label-2);font-weight:600">${(function(){
+            <td style="padding:8px;text-align:center" data-orden="${_pub?2:_pend?1:0}">${badge}</td>
+            <td style="padding:8px;text-align:center;color:var(--label-2);font-weight:600" data-orden="${(window._admVincPorDoc||{})[String(d.email||'').toLowerCase()]||0}">${(function(){
               const n = (window._admVincPorDoc||{})[String(d.email||'').toLowerCase()];
               if(n) return n;
               return window._admConteoParcial ? '<span style="color:#b45309;font-weight:400" title="No se puede contar: falta el permiso de lectura">?</span>' : '0';
@@ -5481,18 +5498,33 @@ const _specL={psychiatry:'Psiquiatría',neurology:'Neurología',pneumology:'Neum
               // El denominador arranca en el más TARDE de los dos: el alta del
               // profesional o el día en que se instaló el registro. Dividir por
               // días que nadie contó inventa un total.
-              const _ini = window._admAccesosDesde ? new Date(window._admAccesosDesde+'T12:00:00') : null;
-              const _alta = d.created_at ? new Date(d.created_at) : null;
+              // Anclado al DIA, no al instante del alta: dos profesionales
+              // dados de alta el mismo 19 de noviembre a distinta hora
+              // figuraban con 22 y 23 dias de total. Esa diferencia no
+              // significa nada y se lee como si significara algo.
+              const _dia0 = t => { const x=new Date(t); x.setHours(12,0,0,0); return x; };
+              const _ini = window._admAccesosDesde ? _dia0(window._admAccesosDesde+'T12:00:00') : null;
+              const _alta = d.created_at ? _dia0(d.created_at) : null;
               const _base = (_ini && _alta) ? (_alta > _ini ? _alta : _ini) : (_alta || _ini);
-              const _tot = _base ? Math.max(1, Math.round((Date.now()-_base)/86400000)) : null;
+              const _hoy = _dia0(Date.now());
+              const _tot = _base ? Math.max(1, Math.round((_hoy-_base)/86400000) + 1) : null;
               if(!n) return '<span style="color:var(--label-3);font-weight:400">—</span>';
               if(!_tot) return n + (n===1?' día':' días');
+              // Red de seguridad: si el numerador sigue superando al total,
+              // el dato esta mal y hay que verlo, no redondearlo a 100 %.
+              if(n > _tot) return '<span style="color:#b45309;font-weight:700" title="'+n+
+                ' días contados sobre un total de '+_tot+': el dato está mal. '+
+                'Revisar duplicados en accesos_diarios.">'+n+' ⚠</span>';
               const _p = n/_tot;
               const _c = _p >= .5 ? '#15803d' : _p >= .2 ? '#92400e' : '#991b1b';
               return '<span style="color:'+_c+'" title="Abrió la app '+n+' días distintos de los '+_tot+' que lleva desde que se anota el registro">'+n+'</span>'+
                      '<span style="color:var(--label-3);font-weight:400;font-size:11px"> de '+_tot+'</span>';
             })()}</td>
-            <td style="padding:8px;text-align:center">${(function(){
+            <td style="padding:8px;text-align:center" data-orden="${(function(){
+              const u = (window._admUltIngreso||{})[String(d.email||'').toLowerCase()] || d.last_seen;
+              const t = u ? new Date(u).getTime() : NaN;
+              return isNaN(t) ? '' : t;
+            })()}">${(function(){
               const k = String(d.email||'').toLowerCase();
               const u = (window._admUltIngreso||{})[k] || d.last_seen;
               if(!u) return '<span style="color:var(--label-3)">sin registro</span>';
@@ -5508,7 +5540,7 @@ const _specL={psychiatry:'Psiquiatría',neurology:'Neurología',pneumology:'Neum
                  significa inactividad —se puede entrar todos los días, cargar
                  pacientes y leer diarios sin sugerir una sola escala—. Una columna
                  vacía que se lee como abandono es peor que no tenerla. -->
-            <td style="padding:8px;color:var(--label-3)">${d.created_at?new Date(d.created_at).toLocaleDateString('es-AR',{day:'2-digit',month:'short',year:'2-digit'}):'—'}</td>
+            <td style="padding:8px;color:var(--label-3)" data-orden="${d.created_at?new Date(d.created_at).getTime():''}">${d.created_at?new Date(d.created_at).toLocaleDateString('es-AR',{day:'2-digit',month:'short',year:'2-digit'}):'—'}</td>
           </tr>`;
         }).join('')+'</tbody></table></div>'+ _notaColumnas +
         (rejectedDocs.length?'<div class="sec-title" style="margin-top:16px;color:#991b1b">Rechazados ('+rejectedDocs.length+')</div>'+
@@ -5517,6 +5549,13 @@ const _specL={psychiatry:'Psiquiatría',neurology:'Neurología',pneumology:'Neum
           '<div style="font-size:11px;color:#991b1b">'+d.email+'</div></div>'+
           '<button id="re-'+d.email+'" style="padding:5px 12px;border:none;border-radius:8px;background:#1a4a3a;color:#fff;font-size:12px;cursor:pointer">Aprobar</button>'+
         '</div>').join('')+'</div>':'');
+      // Ordenar por titulo de columna. Arrancan de mayor a menor las que uno
+      // abre para ver quien tiene MAS: pacientes, activaron, 14+ noches,
+      // dias de uso, ultimo ingreso y alta.
+      try{
+        const _t = cont.querySelector('table');
+        if(_t && window.dmTablaOrdenable) window.dmTablaOrdenable(_t, { desc:[3,4,5,6,7,8] });
+      }catch(_){}
     } else if(tab==='patients'){
       const pts=await db.get("patients?select=name,lname,email,dob,created_at,is_demo,created_by,auth_id&order=created_at.desc&limit=500")
         .catch(()=>db.get("patients?select=name,lname,email,dob,created_at,is_demo&order=created_at.desc&limit=500"))
@@ -5767,8 +5806,19 @@ const _specL={psychiatry:'Psiquiatría',neurology:'Neurología',pneumology:'Neum
         // 13 semanas, no 30 dias: el contador de "activos 30 d" usa la
         // ventana corta, pero el histograma necesita la historia entera.
         const _desdeHist = new Date(Date.now() - 95*86400000).toISOString().slice(0,10);
+        // ORDER Y TOPE. Esta consulta iba SIN `order`. Sin ORDER BY
+        // PostgREST no garantiza ningun orden, asi que el `limit` recortaba
+        // un subconjunto arbitrario —en la practica, las filas mas viejas—
+        // y la tarjeta "Activos 30 dias" daba 0 mientras la tabla de al
+        // lado, que si pide dia.desc, mostraba gente entrando hoy. El mismo
+        // error que ya se habia corregido en la tabla de pacientes.
+        const _TOPE_AC = 50000;
         const _ac = await db.get('accesos_diarios?select=email,dia&dia=gte.'+
-                     _desdeHist+'&limit=20000');
+                     _desdeHist+'&order=dia.desc&limit='+_TOPE_AC);
+        // Si volvio justo el tope, lo que sigue esta calculado sobre un
+        // recorte y no se puede afirmar. Se dice, en vez de mostrar un
+        // numero que parece completo.
+        window._admAccesosRecortado = ((_ac||[]).length >= _TOPE_AC);
         const _s = new Set();
         (_ac||[]).forEach(function(r){
           if(r && r.email && new Date(r.dia+'T12:00:00Z').getTime() >= D30){
@@ -6317,6 +6367,11 @@ function renderAdminPatientsTable(){
     // Tiempo de uso = del alta a la ultima señal de actividad. Distinto de
     // "dias activos", que cuenta cuantos dias efectivamente registro algo.
     const usoTxt = dmTiempoDeUso(p.created_at, p.last ? new Date(p.last).toISOString() : null);
+    // Clave de orden para esa columna: el mismo lapso, en dias. Sin esto el
+    // orden saldria alfabetico ("3 meses" antes que "9 dias").
+    const usoDias = (p.created_at && p.last)
+      ? Math.max(0, Math.round((p.last - new Date(p.created_at).getTime())/86400000))
+      : null;
     const _auto = !p.is_demo && esDemo(p);   // detectado solo, no se puede desmarcar
     const drTxt = esDemo(p)
       ? '<span onclick="dmMarcarDemo('+JSON.stringify(p.email)+','+(p.is_demo?'false':'true')+')" title="'+(_auto?'Detectado por el mail o el profesional':'Tocá para quitar la marca')+'" style="cursor:pointer;background:#ede9fe;color:#5b21b6;font-weight:700;font-size:10px;padding:2px 7px;border-radius:999px;letter-spacing:.04em">DEMO</span>'
@@ -6336,13 +6391,13 @@ function renderAdminPatientsTable(){
             })());
     const regDate=p.created_at?new Date(p.created_at).toLocaleDateString('es-AR',{day:'2-digit',month:'short',year:'2-digit'}):'—';
     return '<tr style="border-bottom:1px solid var(--sep-opaque)">'+
-      '<td style="padding:8px"><div style="font-weight:600">'+(p.name||'—')+'</div><div style="color:var(--label-3);font-size:11px">'+p.email+'</div></td>'+
-      '<td style="padding:8px;text-align:center">'+(age!==null?age+' a':'—')+'</td>'+
-      '<td style="padding:8px;text-align:center;color:'+(p.nDays>0?'var(--label)':'var(--label-3)')+';font-weight:'+(p.nDays>0?'600':'400')+'">'+(p.nDays||'—')+'</td>'+
-      '<td style="padding:8px;text-align:center;color:var(--label-3)">'+usoTxt+'</td>'+
-      '<td style="padding:8px;color:'+lastColor+';font-weight:600">'+lastStr+'</td>'+
+      '<td style="padding:8px" data-orden="'+escHtml(String(((p.lname||'')+' '+(p.name||'')).trim().toLowerCase()||p.email||''))+'"><div style="font-weight:600">'+(p.name||'—')+'</div><div style="color:var(--label-3);font-size:11px">'+p.email+'</div></td>'+
+      '<td style="padding:8px;text-align:center" data-orden="'+(age!==null?age:'')+'">'+(age!==null?age+' a':'—')+'</td>'+
+      '<td style="padding:8px;text-align:center;color:'+(p.nDays>0?'var(--label)':'var(--label-3)')+';font-weight:'+(p.nDays>0?'600':'400')+'" data-orden="'+(p.nDays||'')+'">'+(p.nDays||'—')+'</td>'+
+      '<td style="padding:8px;text-align:center;color:var(--label-3)" data-orden="'+(usoDias!=null?usoDias:'')+'">'+usoTxt+'</td>'+
+      '<td style="padding:8px;color:'+lastColor+';font-weight:600" data-orden="'+(p.last||'')+'">'+lastStr+'</td>'+
       '<td style="padding:8px;font-size:11px;color:var(--label-2)">'+drTxt+'</td>'+
-      '<td style="padding:8px;color:var(--label-3)">'+regDate+'</td>'+
+      '<td style="padding:8px;color:var(--label-3)" data-orden="'+(p.created_at?new Date(p.created_at).getTime():'')+'">'+regDate+'</td>'+
       // Casilla, no un boton por fila con un texto que nadie entendia. El
       // encabezado de la columna explica para que sirve, una sola vez.
       // Las detectadas solas (mail @dormetria.com o colgadas del profesional
@@ -6356,7 +6411,15 @@ function renderAdminPatientsTable(){
     '</tr>';
   }).join('');
   html+='</tbody></table></div>';
-  if(cont) cont.innerHTML=html;
+  if(cont){
+    cont.innerHTML=html;
+    // Ordenar haciendo clic en el titulo. Se engancha DESPUES de escribir el
+    // HTML: el modulo trabaja sobre las filas que ya existen en el DOM.
+    try{
+      const _t = cont.querySelector('table');
+      if(_t && window.dmTablaOrdenable) window.dmTablaOrdenable(_t, { desc:[1,2,3,4,6] });
+    }catch(_){}
+  }
 }
 async function adminApprove(email,btn){
   const approved=JSON.parse(localStorage.getItem('dm_approved_doctors')||'{}');

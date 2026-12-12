@@ -59,7 +59,11 @@ r.ok(/Dividir por\s*\n\s*\/\/ días que nadie contó inventa un total/.test(app)
      /días que nadie contó inventa un total/.test(app),
      'con el motivo: no se divide por días que nadie contó');
 r.ok(app.indexOf(" de '+_tot+'</span>") > 0, 'y se muestra \"14 de 92\"');
-r.ok(/>Días de uso<\/th>/.test(app), 'la columna se llama "Días de uso"');
+// Sin exigir que el </th> venga pegado: el encabezado lleva abajo una
+// segunda linea con la fecha desde la que hay registro, y una prueba que
+// se rompe por eso ensena a ignorar las pruebas.
+r.ok(/>Días de uso(<|')/.test(app), 'la columna se llama "Días de uso"');
+r.ok(/registro desde el/.test(app), '  y dice desde cuándo cuenta el total');
 r.ok(!/>Días que entró<\/th>/.test(app), 'y ya no "Días que entró"');
 
 r.seccion('3 · Las dos columnas que no aportaban:');

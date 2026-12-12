@@ -10,8 +10,14 @@ const path = require('path');
 
 const AQUI = __dirname;
 const archivos = fs.readdirSync(AQUI)
-  .filter(f => /^\d\d-.*\.js$/.test(f))
-  .sort();
+  // \d{2,} y no \d\d: con dos dígitos exactos, la prueba 100 y todas las
+  // que vengan después quedaban afuera SIN avisar. La suite habría seguido
+  // diciendo "99 pruebas pasan" para siempre, que es la peor forma de
+  // fallar: una verificación que no puede fallar no verifica nada.
+  .filter(f => /^\d{2,}-.*\.js$/.test(f))
+  // Orden numérico, no alfabético: con sort() a secas "100-" va antes que
+  // "12-" y el informe sale desordenado.
+  .sort((a, b) => (parseInt(a, 10) - parseInt(b, 10)) || a.localeCompare(b));
 
 if (!archivos.length) {
   console.log('No encontré ninguna prueba en ' + AQUI);
