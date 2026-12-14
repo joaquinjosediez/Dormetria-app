@@ -58,7 +58,13 @@ r.ok(/Por qué se marcaron/.test(app),
 r.seccion('Y al paciente con criterio de insomnio se le ofrece la TCC-I:');
 
 const k = app.indexOf('function dmTcciCriterioInsomnio(');
-const crit = app.slice(k, k + 1200);
+// Hasta el FIN de la funcion, no 1200 caracteres. Con la ventana fija,
+// agregar un comentario adentro de dmTcciCriterioInsomnio empujaba la
+// linea del ISI fuera del corte y la prueba fallaba sin que hubiera
+// cambiado ningun comportamiento. Una prueba que se rompe por eso ensena
+// a ignorar las pruebas.
+const _fin = app.indexOf('\nwindow.dmTcciCriterioInsomnio', k);
+const crit = app.slice(k, _fin > k ? _fin : k + 4000);
 r.ok(/Number\(ult\.isi\.score\)>=11/.test(crit),
      'con el MISMO corte que usa el profesional');
 r.ok(/patr\[óo\]n de insomnio|patr[óo]n de insomnio/.test(crit),

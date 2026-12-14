@@ -231,7 +231,12 @@ function dmCalcularOrientacion(isiScore, diarySlice, phq9Score, stopbangScore) {
   // buenas, que es justamente el que cumple el criterio.
   const _frecLat  = metrics.frecLatAlta;
   const _frecWaso = metrics.frecWasoAlto;
-  const _UMBRAL   = 3 / 7;
+  // Mismo umbral que calcularMetricas, leido de un solo lugar. Habia dos
+  // 3/7 en este archivo y uno mal leido en el motor de sugerencias: tres
+  // copias del mismo criterio clinico es como se termina con tres
+  // criterios en cuanto alguien toque uno.
+  const _UMBRAL   = (typeof window !== 'undefined' && typeof window.DM_UMBRAL_FREC === 'number')
+                      ? window.DM_UMBRAL_FREC : 3 / 7;
   const conciliacion  = metrics.latenciaMedia > 30 ||
                         (_frecLat != null && _frecLat >= _UMBRAL);
   // El corte de WASO ≥31 min (Lichstein 2003) vale para WASO MEDIDO. Cuando
@@ -838,6 +843,13 @@ function dmMetricasDiario(entries) {
   // un mínimo de 5 noches con el dato: con tres, una sola mala noche ya da
   // 33 % y eso no es una frecuencia, es una noche.
   const MIN_FREC = 5, UMBRAL_FREC = 3 / 7;
+  // El umbral se PUBLICA. frecLatAlta y frecWasoAlto son proporciones, no
+  // booleanos, y quien las lea tiene que compararlas contra este mismo
+  // numero. El motor de sugerencias las leyo con un `!!` —que da verdadero
+  // con 1 de 7 noches— y una sola mala noche entraba al criterio de
+  // insomnio. Dejar el umbral adentro de esta funcion fue lo que lo
+  // permitio: el dato salia y la regla para leerlo se quedaba adentro.
+  if (typeof window !== 'undefined') window.DM_UMBRAL_FREC = UMBRAL_FREC;
   const frecLatAlta  = nLat  >= MIN_FREC ? nLatAlta  / nLat  : null;
   const frecWasoAlto = nWaso >= MIN_FREC ? nWasoAlto / nWaso : null;
 

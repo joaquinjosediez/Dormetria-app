@@ -32,7 +32,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer crossorigin="anonymous" onerror="window._chartFailed=true"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js" defer crossorigin="anonymous" onerror="console.warn('chartjs-adapter no cargó')"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3/dist/chartjs-plugin-annotation.min.js" defer crossorigin="anonymous"></script>
-<link rel="stylesheet" href="css/styles.css?v=stg305-2b39cf81">
+<link rel="stylesheet" href="css/styles.css?v=stg306-2b39cf81">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -1393,12 +1393,13 @@
 
 <!-- Modularización (paso 1): helpers de métricas de sueño en archivo aparte.
      Debe cargar ANTES del script principal para que sus funciones existan. -->
-<script src="js/dormetria-sleep-metrics.js?v=stg305-e49c20eb"></script>
-<script src="js/dormetria-motor-orientacion.js?v=stg305-12dfcf83"></script>
-<script src="js/dormetria-summary-nuevo.js?v=stg305-e82cc1d4"></script>
-<script src="js/dormetria-render-resumen.js?v=stg305-6d21577d"></script>
-<script src="js/dormetria-tcci.js?v=stg305-f6415a93"></script>
-<script src="js/dormetria-tabla-orden.js?v=stg305-634bff20"></script>
+<script src="js/dormetria-sleep-metrics.js?v=stg306-e49c20eb"></script>
+<script src="js/dormetria-motor-orientacion.js?v=stg306-b71206d1"></script>
+<script src="js/dormetria-summary-nuevo.js?v=stg306-e82cc1d4"></script>
+<script src="js/dormetria-render-resumen.js?v=stg306-6d21577d"></script>
+<script src="js/dormetria-tcci.js?v=stg306-a72b2624"></script>
+<script src="js/dormetria-tabla-orden.js?v=stg306-634bff20"></script>
+<script src="js/dormetria-motor-sugerencias.js?v=stg306-f660c354"></script>
 <script>
 
 // Detect file:// protocol - CDN scripts won't load, show helpful message
@@ -1417,7 +1418,7 @@ if(window.location.protocol === 'file:'){
 
 // v20260520-final
 const SU='https://sojvsbwpqdwjuvezdhby.supabase.co';
-const APP_VERSION='stg305';
+const APP_VERSION='stg306';
 
 // BANNER DE STAGING. Esta copia apunta al MISMO proyecto de Supabase
 // que produccion: lo que se guarde aca toca datos de pacientes reales.
@@ -9889,7 +9890,7 @@ const PATIENT_EDU_TOPICS=[
     <p><strong>De qué lado dormir.</strong> Se recomienda de costado, preferentemente izquierdo, desde la segunda mitad del embarazo. Una almohada entre las rodillas y otra sosteniendo la panza ayuda más que cualquier consejo. Si te despertás boca arriba, date vuelta y seguí: no pasó nada.</p>
     <p class="dm-nota"><strong>Ojo con la medicación.</strong> Ni los remedios de venta libre para dormir ni la melatonina están recomendados en el embarazo. Cualquier cosa para dormir se consulta antes.</p>
   `},
-  {id:'lactancia',publico:{edad:[16,55]},icon:'🍼',title:'Dormir con un bebé recién nacido',body:`
+  {id:'lactancia',publico:{sexo:'F', edad:[16,55]},icon:'🍼',title:'Dormir con un bebé recién nacido',body:`
     <p>Los primeros meses el sueño se rompe, y no hay técnica que lo evite del todo. Lo que sí se puede es <strong>perder menos horas de las necesarias</strong>.</p>
     <p><strong>Dormí cuando duerme.</strong> Suena a consejo de manual y se ignora siempre, porque cuando el bebé duerme aparece todo lo que quedó pendiente. Pero en las primeras semanas el orden importa menos que las horas. Una siesta de 40 minutos a media tarde rinde más que cualquier cosa que resuelvas en ese rato.</p>
     <p><strong>Repartir la noche por bloques.</strong> Si hay otra persona en casa, funciona mejor dividir la noche en dos turnos largos que despertarse los dos cada vez. Cuatro horas seguidas de sueño valen mucho más que ocho horas cortadas en pedacitos de una.</p>
@@ -10504,7 +10505,91 @@ function scaleIsEligible(scaleId, user, role){
   return meetsAge && meetsRequires;
 }
 
+// ── El motor de sugerencias, enganchado al inicio del paciente ──────
+//
+// Trae las últimas noches, se las da al motor (js/dormetria-motor-
+// sugerencias.js) y deja el resultado en window._dmSugHome para que la
+// tarjeta de la escala del día, la de la dTCC-I y la derivación lean
+// todas de la MISMA decisión. Si cada una decidiera por su cuenta,
+// volveríamos a tener tres respuestas para la misma pregunta — que es
+// como esta app terminó con cuatro fórmulas de fragmentación.
+async function dmCargarSugerencias(){
+  try{
+    if(!S.user || !S.user.email || typeof window.dmSugerenciasPara!=='function') return null;
+    // 28 noches: cuatro semanas alcanzan para frecuencia y regularidad, y
+    // es mucho menos que traer el histórico entero en cada arranque.
+    if(!window._dmNochesHome){
+      window._dmNochesHome = await db.get('sleep_diary?patient_email=eq.'+
+        encodeURIComponent(S.user.email)+'&order=diary_date.desc&limit=28&select=*')
+        .catch(function(){ return []; });
+    }
+    var conPro = false;
+    try{ conPro = !!(S._misProfesionales && S._misProfesionales.length); }catch(_){}
+    window._dmSugHome = window.dmSugerenciasPara({
+      user: S.user,
+      records: S.records || [],
+      entries: window._dmNochesHome || [],
+      tieneProfesional: conPro,
+      tcciEnCurso: !!(window.dmTcciModo && window.dmTcciModo())
+    });
+    return window._dmSugHome;
+  }catch(e){ console.warn('[SUG] no se pudo calcular:', (e&&e.message)||e); return null; }
+}
+window.dmCargarSugerencias = dmCargarSugerencias;
+
+// Pinta lo que el motor decidió. Dos cosas como máximo, nunca tres.
+function dmPintarSugerencias(){
+  var r = window._dmSugHome;
+  if(!r) return;
+  try{
+    // 1 · La escala del día pasa a ser la que el motor eligió, CON su
+    //     motivo. Una sugerencia sin motivo se lee como relleno.
+    var prim = r.escalas && r.escalas[0];
+    if(prim){
+      var sc = (typeof SCALES!=='undefined')
+        ? SCALES.find(function(x){ return x.id===prim.id; }) : null;
+      var nombre = document.getElementById('home-scale-name');
+      var sub    = document.getElementById('home-scale-sub');
+      var tit    = document.querySelector('#home-scale-card > div:first-child');
+      var card   = document.getElementById('home-scale-card');
+      if(sc){
+        if(nombre) nombre.textContent = sc.name || prim.id.toUpperCase();
+        if(sub)    sub.textContent    = prim.motivo || sc.desc || '';
+        if(tit)    tit.textContent    = 'Por tus datos';
+        if(card){ card.style.display=''; S._todayScaleId = prim.id; }
+      }
+    }
+    // 2 · Derivación. Sólo cuando hay bandera roja y nadie la está mirando.
+    var viejo = document.getElementById('home-derivar');
+    if(viejo) viejo.remove();
+    if(r.derivar && r.derivar.prioritario){
+      var ancla = document.getElementById('home-noche-slot') ||
+                  document.getElementById('home-scale-card');
+      if(ancla && ancla.parentNode){
+        var d = document.createElement('div');
+        d.id = 'home-derivar';
+        d.style.cssText = 'background:rgba(200,169,110,.14);border:1px solid rgba(200,169,110,.45);'+
+          'border-radius:16px;padding:15px 17px;margin-bottom:12px;color:#fff';
+        d.innerHTML =
+          '<div style="font-size:11px;letter-spacing:.08em;color:#C8A96E;font-weight:700;margin-bottom:6px">CONVIENE CONSULTAR</div>'+
+          '<div style="font-size:14px;line-height:1.5;margin-bottom:5px">'+escHtml(r.derivar.texto)+'</div>'+
+          '<div style="font-size:12.5px;line-height:1.5;color:rgba(255,255,255,.72);margin-bottom:11px">'+
+            escHtml(r.derivar.motivos.map(function(m){ return m.porque; }).join(' '))+'</div>'+
+          '<button onclick="showScreen(\'directory\')" style="width:100%;padding:11px;border:none;'+
+          'border-radius:11px;background:#C8A96E;color:#0F2820;font-size:14px;font-weight:600;cursor:pointer">'+
+          'Ver profesionales</button>';
+        ancla.parentNode.insertBefore(d, ancla.nextSibling);
+      }
+    }
+  }catch(e){ console.warn('[SUG] no se pudo pintar:', (e&&e.message)||e); }
+}
+window.dmPintarSugerencias = dmPintarSugerencias;
+
 // Selección de la escala del día — prioridad clínica.
+// El motor de sugerencias puede pisar esta elección cuando el diario o
+// un resultado disparan algo más específico (ver dmPintarSugerencias).
+// Esta función sigue siendo el piso: lo que se muestra cuando no hay
+// ninguna señal. Sin piso, un paciente sin señales no vería nada.
 function pickScaleOfDay(user, records){
   const now = Date.now();
   const daysSince = ts => (now - new Date(ts).getTime()) / 86400000;
@@ -11299,9 +11384,21 @@ function dmPerfilLector(){
 }
 // Devuelve: -1 no mostrar · 0 mostrar abajo · 1 probablemente le sirva
 function dmRelevanciaTema(id, u){
+  // QUIEN LO VE lo decide dmEduAplica, con el `publico` del tema, y nadie
+  // mas. Antes habia DOS reglamentos para la misma pregunta —`publico` y
+  // este DM_RELEVANCIA— y se contradecian: `mayores` quedaba oculto por
+  // uno y "mas abajo" por el otro, y `lactancia` no estaba marcado como
+  // femenino en ninguno, asi que le llegaba a cualquier hombre. Esta
+  // funcion ahora solo ORDENA.
+  const _t = (typeof PATIENT_EDU_TOPICS!=='undefined')
+    ? PATIENT_EDU_TOPICS.find(function(x){ return x.id===id; }) : null;
+  if(_t && typeof dmEduAplica==='function' &&
+     !dmEduAplica(_t, { sexo:u && u.sexo, edad:u && u.edad,
+                        ocupacional: !!(u && u.ocupacion && /shift|night|healthcare/.test(u.ocupacion)) })){
+    return -1;
+  }
   const r = DM_RELEVANCIA[id];
   if(!r) return 0;                                  // tema general: siempre
-  if(r.imposibleSi && r.imposibleSi(u)) return -1;   // solo lo imposible se esconde
   let puntos = 0;
   if(r.sexo && u.sexo === r.sexo) puntos++;
   if(r.edadMin != null && u.edad != null && u.edad >= r.edadMin) puntos++;
@@ -12388,9 +12485,15 @@ function dmEduAplica(t, perfil){
   const p = t && t.publico;
   if(!p) return true;
   if(p.sexo){
-    const sx = String((perfil&&perfil.sexo)||'').trim().toUpperCase();
+    // Normalizado, no sx[0]. El formulario del profesional guarda
+    // "Femenino"/"Masculino" y el del paciente 'F'/'M'; hay perfiles
+    // migrados con una u otra. Es el mismo defecto que ya se corrigio en
+    // scaleIsEligible y que aca habia quedado sin corregir.
+    const sx = (typeof dmSexoNorm==='function')
+      ? dmSexoNorm(perfil && perfil.sexo)
+      : (String((perfil&&perfil.sexo)||'').trim().toUpperCase()[0] || null);
     // Solo se descarta si SABEMOS que es del otro sexo. Sin dato, se muestra.
-    if(sx && sx[0]!==p.sexo) return false;
+    if(sx && sx!=='X' && sx!==p.sexo) return false;
   }
   if(p.edad && perfil && perfil.edad!=null){
     if(perfil.edad < p.edad[0] || perfil.edad > p.edad[1]) return false;
@@ -12418,7 +12521,10 @@ function dmEduPerfil(){
     ocupacional = metas.indexOf('shift')>=0 || cons.indexOf('circadian')>=0 ||
                   /turno|guardia|nocturn/i.test(String(ob.trabajo||u.occupation||''));
   }catch(_){}
-  return { sexo: u.sex || u.gender || '', edad: edad, ocupacional: ocupacional };
+  // Normalizado aca tambien: el proximo que lea este perfil no tiene por
+  // que volver a acordarse de que hay dos formatos de sexo en la base.
+  const _sx = (typeof dmSexoNorm==='function') ? dmSexoNorm(u.sex || u.gender) : null;
+  return { sexo: _sx || '', edad: edad, ocupacional: ocupacional };
 }
 window.dmEduAplica = dmEduAplica;
 
@@ -12578,6 +12684,19 @@ async function showHome(){
   //     "muchos pacientes que arrancaron y no me marca la evolución".
   //     Ahora sube el estado al entrar a la app, no al entrar al programa.
   try{ maybePromptReevalScales(); }catch(e){ console.warn('[REEVAL]', e); }
+  // El motor de sugerencias corre AL FINAL: pisa la escala del dia que
+  // eligio pickScaleOfDay, asi que tiene que ser lo ultimo en escribir.
+  // Es asincronico (trae las noches), por eso no se espera: cuando
+  // resuelve, repinta.
+  try{
+    if(typeof dmCargarSugerencias==='function'){
+      dmCargarSugerencias().then(function(){
+        try{ dmPintarSugerencias(); }catch(_){}
+        // La tarjeta de la dTCC-I se decide con el mismo resultado.
+        try{ if(typeof dmTcciSincronizarEstado==='function') dmTcciSincronizarEstado(); }catch(_){}
+      });
+    }
+  }catch(e){ console.warn('[SUG]', e); }
   try{
     if(typeof dmTcciSincronizarEstado==='function') dmTcciSincronizarEstado();
   }catch(e){ console.warn('[TCCI-ESTADO]', e); }

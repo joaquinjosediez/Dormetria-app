@@ -2540,8 +2540,28 @@ function dmTcciCriterioInsomnio(){
     (S.records||[]).forEach(function(r){
       if(!ult[r.scale_id] || new Date(r.created_at)>new Date(ult[r.scale_id].created_at)) ult[r.scale_id]=r;
     });
+    // EL DIARIO PRIMERO. Antes el diario era el ULTIMO recurso: se
+    // miraba ISI, despues AIS, y recien entonces una frase renderizada
+    // en otra pantalla ("patron de insomnio") que habia que matchear con
+    // una expresion regular. O sea: el programa esperaba a que el
+    // paciente completara un cuestionario.
+    //
+    // Las guias no piden eso. AASM CPG 2021 / ICSD-3 definen el insomnio
+    // por sintomas, frecuencia y repercusion diurna; el ISI mide
+    // SEVERIDAD, no presencia. Si el diario ya muestra el patron, pedir
+    // el cuestionario para ofrecer el tratamiento es un requisito que la
+    // guia no pide y que, en la practica, demora el tratamiento.
+    if(typeof window.dmDiarioSugiereInsomnio==='function' &&
+       typeof window.dmSenalesDelDiario==='function'){
+      const _n = (window._dmNochesHome) || [];
+      if(_n.length && window.dmDiarioSugiereInsomnio(window.dmSenalesDelDiario(_n))){
+        return {si:true, por:'diario', v:null};
+      }
+    }
     if(ult.isi && Number(ult.isi.score)>=11) return {si:true, por:'ISI', v:Number(ult.isi.score)};
     if(ult.ais && Number(ult.ais.score)>=10) return {si:true, por:'AIS', v:Number(ult.ais.score)};
+    // Respaldo: la frase cacheada del Resumen, para los casos en que las
+    // noches todavia no se trajeron a esta pantalla.
     const pat=(window._dmPatronDiario||{})[(S.user&&S.user.email)||''] || '';
     if(/patr[óo]n de insomnio/i.test(pat)) return {si:true, por:'diario', v:null};
   }catch(_){}
