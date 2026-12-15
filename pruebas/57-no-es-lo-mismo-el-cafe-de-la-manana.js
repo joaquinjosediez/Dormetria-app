@@ -74,7 +74,15 @@ r.seccion('El corte es el publicado, no uno inventado:');
 
 const bloque = app.slice(app.indexOf("{ id:'caffeine_late'"),
                          app.indexOf("{ id:'caffeine_late'") + 1400);
-r.ok(/< 360/.test(bloque), 'seis horas para la cafeína');
+// El 360 literal paso a ser la constante DM_CAFE_VENTANA_MIN, porque el
+// formulario del diario muestra la misma cuenta mientras la persona carga
+// y dos numeros para el mismo corte clinico son dos criterios. La prueba
+// verifica las dos cosas: que el factor use la constante, y que la
+// constante siga valiendo 360 (seis horas, no cuatro).
+r.ok(/< *DM_CAFE_VENTANA_MIN/.test(bloque),
+     'el factor usa la constante de la ventana, no un numero propio');
+r.ok(/DM_CAFE_VENTANA_MIN *= *360\b/.test(app),
+     'seis horas para la cafeína  · la constante vale 360 min');
 r.ok(/Drake 2013/.test(bloque), 'con la referencia adentro del código');
 const bloqueAlc = app.slice(app.indexOf("{ id:'alcohol_late'"),
                             app.indexOf("{ id:'alcohol_late'") + 1200);

@@ -32,7 +32,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer crossorigin="anonymous" onerror="window._chartFailed=true"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js" defer crossorigin="anonymous" onerror="console.warn('chartjs-adapter no cargó')"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3/dist/chartjs-plugin-annotation.min.js" defer crossorigin="anonymous"></script>
-<link rel="stylesheet" href="css/styles.css?v=mod306-2b39cf81">
+<link rel="stylesheet" href="css/styles.css?v=mod307-2b39cf81">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -1393,13 +1393,13 @@
 
 <!-- Modularización (paso 1): helpers de métricas de sueño en archivo aparte.
      Debe cargar ANTES del script principal para que sus funciones existan. -->
-<script src="js/dormetria-sleep-metrics.js?v=mod306-e49c20eb"></script>
-<script src="js/dormetria-motor-orientacion.js?v=mod306-b71206d1"></script>
-<script src="js/dormetria-summary-nuevo.js?v=mod306-e82cc1d4"></script>
-<script src="js/dormetria-render-resumen.js?v=mod306-6d21577d"></script>
-<script src="js/dormetria-tcci.js?v=mod306-a72b2624"></script>
-<script src="js/dormetria-tabla-orden.js?v=mod306-634bff20"></script>
-<script src="js/dormetria-motor-sugerencias.js?v=mod306-f660c354"></script>
+<script src="js/dormetria-sleep-metrics.js?v=mod307-e49c20eb"></script>
+<script src="js/dormetria-motor-orientacion.js?v=mod307-b71206d1"></script>
+<script src="js/dormetria-summary-nuevo.js?v=mod307-e82cc1d4"></script>
+<script src="js/dormetria-render-resumen.js?v=mod307-6d21577d"></script>
+<script src="js/dormetria-tcci.js?v=mod307-a72b2624"></script>
+<script src="js/dormetria-tabla-orden.js?v=mod307-634bff20"></script>
+<script src="js/dormetria-motor-sugerencias.js?v=mod307-f660c354"></script>
 <script>
 
 // Detect file:// protocol - CDN scripts won't load, show helpful message
@@ -1418,7 +1418,7 @@ if(window.location.protocol === 'file:'){
 
 // v20260520-final
 const SU='https://sojvsbwpqdwjuvezdhby.supabase.co';
-const APP_VERSION='mod306';
+const APP_VERSION='mod307';
 
 // ─── PWA: registro del service worker e instalación ───
 // ─── PUSH TERCIARIZADO (OneSignal) ────────────────────────────────────────
@@ -7881,7 +7881,10 @@ function computeHabitsImpact(entries){
     // por inofensiva. Por eso el corte va en 6 y no en 4.
     { id:'caffeine_late', label:'Cafeína dentro de las 6 h previas', icon:'⏰',
       has:function(e){ return dmMargenHastaCama(e,'last_caffeine_time') != null; },
-      on:function(e){ return dmMargenHastaCama(e,'last_caffeine_time') < 360; },
+      // MISMA constante que el formulario. Habia un 360 aca y otro alla:
+      // dos numeros para el mismo corte clinico son dos criterios en
+      // cuanto alguien toque uno.
+      on:function(e){ return dmMargenHastaCama(e,'last_caffeine_time') < DM_CAFE_VENTANA_MIN; },
       onTxt:'la última, a menos de 6 h de la cama',
       offTxt:'cafeína solo más temprano',
       nota:'Compara noches con cafeína TEMPRANA contra noches con cafeína TARDÍA, '+
@@ -16060,6 +16063,37 @@ function _dmNombreItem(txt){
   // "Té negro (50mg)" → "Té negro". El miligramaje se muestra aparte.
   return String(txt||'').replace(/\s*\([^)]*\)\s*$/,'').trim() || String(txt||'');
 }
+// Lo que esta elegido en el desplegable y TODAVIA no se agrego con "+".
+//
+// Sin esto, la persona elegia "Espresso", escribia la cantidad, seguia
+// scrolleando y la noche se guardaba con cafeina = 0. No avisaba nada: la
+// bebida existia en la pantalla y no en el payload. Y como el campo de la
+// hora solo aparece cuando hay algo agregado, el dato que mas importa
+// —a cuantas horas de la cama fue la ultima— tampoco se registraba nunca.
+// O sea: el boton "+" era, sin que nadie lo dijera, obligatorio.
+function dmCaffPendiente(){
+  try{
+    const sel=document.getElementById('d-caff-type');
+    if(!sel || !sel.value || sel.value.startsWith('ninguno')) return null;
+    const qty=parseInt((document.getElementById('d-caff-qty')||{}).value)||1;
+    const mg=Math.round(parseFloat(sel.value.split('|')[1]||0)*qty);
+    if(!(mg>0)) return null;
+    return { label: qty+'\u00d7 '+_dmNombreItem(sel.options[sel.selectedIndex].text), mg:mg };
+  }catch(_){ return null; }
+}
+function dmAlcPendiente(){
+  try{
+    const sel=document.getElementById('d-alc-type');
+    if(!sel || !sel.value || sel.value.startsWith('ninguno')) return null;
+    const qty=parseInt((document.getElementById('d-alc-qty')||{}).value)||1;
+    const ua=Math.round(parseFloat(sel.value.split('|')[1]||0)*qty*10)/10;
+    if(!(ua>0)) return null;
+    return { label: qty+'\u00d7 '+_dmNombreItem(sel.options[sel.selectedIndex].text), ua:ua };
+  }catch(_){ return null; }
+}
+window.dmCaffPendiente = dmCaffPendiente;
+window.dmAlcPendiente  = dmAlcPendiente;
+
 function addCaffItem(){
   const sel=document.getElementById('d-caff-type');
   const qty=parseInt(document.getElementById('d-caff-qty').value)||1;
@@ -16076,6 +16110,49 @@ function addCaffItem(){
   }
 }
 function removeCaffItem(i){ caffItems.splice(i,1); renderCaffItems(); }
+
+// Cuantas horas quedaron entre la ultima cafeina y la hora de acostarse.
+// Se muestra mientras la persona carga, no despues en un analisis: el
+// corte de 6 h es el dato clinico de esta seccion y hasta ahora vivia
+// escondido en el motor de habitos.
+//
+// El umbral es el MISMO que usa el factor `caffeine_late` (360 min). Dos
+// numeros para el mismo corte serian dos criterios en cuanto alguien
+// toque uno.
+var DM_CAFE_VENTANA_MIN = 360;
+function dmCaffMargen(){
+  var el = document.getElementById('caff-margen');
+  if(!el) return;
+  var aMin = function(v){
+    if(!v) return null;
+    var p = String(v).slice(0,5).split(':');
+    var h = parseInt(p[0],10), m = parseInt(p[1],10);
+    return (isNaN(h)||isNaN(m)) ? null : h*60+m;
+  };
+  var tCaf = aMin((document.getElementById('d-caff-last')||{}).value);
+  var tCama= aMin((document.getElementById('d-bed')||{}).value);
+  if(tCaf==null || tCama==null){
+    el.innerHTML = tCaf!=null
+      ? '<span style="color:var(--ink3)">Cargá la hora de acostarte y te digo cuántas horas quedaron.</span>'
+      : '';
+    return;
+  }
+  // Cruzando la medianoche: si la cama es "antes" que el cafe, fue al dia
+  // siguiente. Sin esto, cafe a las 22 y cama a las 00:30 daba -1290 min.
+  var marg = tCama - tCaf;
+  if(marg < 0) marg += 1440;
+  var h = Math.floor(marg/60), m = marg%60;
+  var txt = h + ' h' + (m ? ' '+m+' min' : '');
+  if(marg < DM_CAFE_VENTANA_MIN){
+    el.innerHTML = '<b style="color:#C8A96E">' + txt + ' hasta la cama.</b> ' +
+      '<span style="color:var(--ink3)">Dentro de las 6 h: todavía quedaba cafeína actuando. ' +
+      'No es para corregirlo hoy — es el dato que la app va a comparar contra tus otras noches.</span>';
+  }else{
+    el.innerHTML = '<b style="color:#7EC8A4">' + txt + ' hasta la cama.</b> ' +
+      '<span style="color:var(--ink3)">Fuera de la ventana de 6 h.</span>';
+  }
+}
+window.dmCaffMargen = dmCaffMargen;
 function renderCaffItems(){
   const cont=document.getElementById('caffeine-items');
   if(!cont) return;
@@ -16094,9 +16171,12 @@ function renderCaffItems(){
       (total>400?' <span style="color:#fca5a5">⚠️ supera 400 mg</span>':'')
     : '';
   // El campo de hora aparece recién cuando hay algo que fechar: preguntar
-  // "¿a qué hora fue la última?" cuando no tomó nada es ruido.
+  // "¿a qué hora fue la última?" cuando no tomó nada es ruido. Pero cuenta
+  // también lo elegido y todavía no agregado: si no, la persona que no
+  // aprieta "+" nunca ve la pregunta que clínicamente más importa.
   const _lw=document.getElementById('caff-last-wrap');
-  if(_lw) _lw.style.display = caffItems.length ? '' : 'none';
+  if(_lw) _lw.style.display = (caffItems.length || dmCaffPendiente()) ? '' : 'none';
+  try{ dmCaffMargen(); }catch(_){}
   const hid=document.getElementById('d-coffee');
   if(hid) hid.value=total;
 }
@@ -16642,7 +16722,7 @@ function showDiaryNew(editandoId){
       <label class="dm-lbl">Café, mate o té del día</label>
       <div id="caffeine-items"></div>
     <div style="display:flex;gap:8px;margin-bottom:6px">
-      <select class="form-select" id="d-caff-type" style="flex:1" onchange="updateCaffPreview()">
+      <select class="form-select" id="d-caff-type" style="flex:1" onchange="updateCaffPreview();renderCaffItems()">
         <option value="ninguno|0">Ninguno</option><option value="espresso|80">Espresso (80mg)</option><option value="cafe_largo|120">Café largo (120mg)</option><option value="cortado|90">Cortado (90mg)</option><option value="cafe_leche|80">Café con leche (80mg)</option><option value="cappuccino|75">Cappuccino (75mg)</option><option value="mate_pocos|150">Mate · unos pocos (~½ L) — 150mg aprox.</option><option value="mate_mateada|250">Mate · una mateada entera (~1 L) — 250mg aprox.</option><option value="mate_varias|400">Mate · varias mateadas en el día — 400mg aprox.</option><option value="mate_cocido|40">Mate cocido (40mg)</option><option value="terere|25">Tereré (25mg)</option><option value="te_negro|50">Té negro (50mg)</option><option value="te_verde|30">Té verde (30mg)</option><option value="coca|35">Coca-Cola 350ml (35mg)</option><option value="energizante|80">Energizante 250ml (80mg)</option><option value="instantaneo|65">Café instantáneo (65mg)</option>
       </select>
       <input class="form-input" type="number" id="d-caff-qty" min="1" value="1" style="width:58px;flex-shrink:0" oninput="updateCaffPreview()">
@@ -16654,9 +16734,10 @@ function showDiaryNew(editandoId){
          está activa al acostarse es la última dosis, y pedir una hora por
          bebida suma un toque por bebida en un formulario diario. -->
     <div id="caff-last-wrap" style="display:none;margin-bottom:12px">
-      <label class="dm-lbl" style="font-size:13px">¿A qué hora fue la última?</label>
-      <div class="dm-ayuda">La cafeína tarda unas 6 horas en bajar a la mitad. Lo que importa no es cuánta tomaste sino cuánto falta de ahí a la cama.</div>
-      <input class="dm-inp" type="time" id="d-caff-last" style="max-width:150px">
+      <label class="dm-lbl" style="font-size:13px">¿A qué hora fue la última? <span style="color:#C8A96E">\u2190 lo que más importa</span></label>
+      <div class="dm-ayuda">Lo que decide no es cuánta tomaste sino cuántas horas quedaron hasta la cama. La cafeína tarda unas 6 horas en bajar a la mitad: a 6 h de acostarte todavía está actuando (Drake 2013, medido por polisomnografía).</div>
+      <input class="dm-inp" type="time" id="d-caff-last" style="max-width:150px" onchange="dmCaffMargen()" onblur="dmCaffMargen()">
+      <div id="caff-margen" style="font-size:12.5px;margin-top:6px;line-height:1.45"></div>
     </div>
     <input type="hidden" id="d-coffee" value="0">
     
@@ -17098,8 +17179,17 @@ async function saveDiary(){
   // (registros viejos o importados, donde el dato de verdad se desconoce).
   const _seccionCaff = !!document.getElementById('d-caff-type');
   const _seccionAlc  = !!document.getElementById('d-alc-type');
-  const caffTotal=_seccionCaff ? caffItems.reduce((a,b)=>a+(parseFloat(b.mg)||0),0) : null;
-  const alcTotal=_seccionAlc ? (Math.round(alcItems.reduce((a,b)=>a+(parseFloat(b.ua)||0),0)*10)/10) : null;
+  // SE RESCATA LO ELEGIDO Y NO AGREGADO. Antes, la bebida que quedaba
+  // seleccionada en el desplegable sin apretar "+" no viajaba: la noche se
+  // guardaba con cafeina = 0 aunque la pantalla mostrara un espresso
+  // elegido. Nadie podia darse cuenta, porque el formulario no decia en
+  // ningun lado que "+" fuera obligatorio.
+  const _caffPend = (typeof dmCaffPendiente==='function') ? dmCaffPendiente() : null;
+  const _alcPend  = (typeof dmAlcPendiente==='function')  ? dmAlcPendiente()  : null;
+  const caffTotal=_seccionCaff ? (caffItems.reduce((a,b)=>a+(parseFloat(b.mg)||0),0)
+                                  + (_caffPend ? _caffPend.mg : 0)) : null;
+  const alcTotal=_seccionAlc ? (Math.round((alcItems.reduce((a,b)=>a+(parseFloat(b.ua)||0),0)
+                                  + (_alcPend ? _alcPend.ua : 0))*10)/10) : null;
   // Red de seguridad: compara lo que la persona completó contra lo que
   // efectivamente viaja al servidor. Si algo se llenó y llega vacío, queda
   // registrado en la consola con nombre y valor. Así un error de tipeo en un
