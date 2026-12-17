@@ -55,9 +55,13 @@ r.seccion('La fila se rotula con el día en que EMPIEZA:');
 
 r.ok(/function dmFilaActograma\(diaryDate\)\{/.test(app), 'hay una sola función');
 r.ok(/d\.setDate\(d\.getDate\(\) - 1\);/.test(app), 'que resta un día');
-// Las dos vistas, paciente y profesional, tienen que rotular igual.
-r.ok((app.match(/dmFilaActograma\(e\.diary_date\)/g) || []).length === 2,
-     'y la usan los dos actogramas',
+// Todas las vistas tienen que rotular igual: paciente, profesional y
+// ahora tambien el actograma del informe en PDF. Antes esto exigia
+// EXACTAMENTE dos y fallaba al sumarse el tercero — o sea, fallaba
+// justo cuando una vista MAS empezaba a usar la funcion comun, que es
+// lo contrario de lo que la prueba quiere proteger.
+r.ok((app.match(/dmFilaActograma\(e\.diary_date\)/g) || []).length >= 3,
+     'y la usan los actogramas de pantalla y el del PDF',
      (app.match(/dmFilaActograma\(e\.diary_date\)/g) || []).length + ' usos');
 r.ok(!/new Date\(e\.diary_date\+'T12:00:00'\)\.toLocaleDateString\('es-AR',\{weekday/.test(app),
      'no queda ningún rótulo armado con la fecha de despertar');

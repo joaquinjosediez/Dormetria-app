@@ -32,7 +32,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer crossorigin="anonymous" onerror="window._chartFailed=true"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js" defer crossorigin="anonymous" onerror="console.warn('chartjs-adapter no cargó')"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3/dist/chartjs-plugin-annotation.min.js" defer crossorigin="anonymous"></script>
-<link rel="stylesheet" href="css/styles.css?v=stg307-2b39cf81">
+<link rel="stylesheet" href="css/styles.css?v=stg308-2b39cf81">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -692,7 +692,7 @@
       <div style="text-align:center;padding:24px 0 16px">
         <div style="font-size:48px;margin-bottom:14px">📱</div>
         <div style="font-size:20px;font-weight:700;color:var(--label);font-family:var(--font-display);margin-bottom:10px">Calibrá tu dispositivo</div>
-        <div style="font-size:15px;color:var(--label-2);line-height:1.65;margin-bottom:20px">Cada pantalla táctil tiene una latencia propia de <strong>50–120ms</strong> que se suma a tu tiempo de reacción real. Este test mide esa latencia y la corrige automáticamente en todos tus futuros tests de alerta.</div>
+        <div style="font-size:15px;color:var(--label-2);line-height:1.65;margin-bottom:20px">Cada pantalla táctil tiene una latencia propia de <strong>50–120ms</strong> que se suma a tu tiempo de reacción real. Esto <b>no es el test de alerta</b>: es un ajuste que se hace una sola vez, mide esa latencia y la descuenta automáticamente en todos tus tests. <b>No queda registrado en tu historial</b> — el que queda es el test de alerta.</div>
       </div>
 
       <div style="background:var(--bg-secondary);border-radius:14px;padding:16px;margin-bottom:16px;box-shadow:0 1px 4px rgba(0,0,0,0.06)">
@@ -763,8 +763,8 @@
     <div class="caja-clara" id="pvt-calib-banner" style="background:#fffbeb;border-radius:12px;padding:12px 14px;margin-bottom:16px;border-left:4px solid #FF9500;cursor:pointer" onclick="showScreen('pvt-calib');updateCalibButton()">
       <div style="display:flex;justify-content:space-between;align-items:center">
         <div>
-          <div style="font-size:14px;font-weight:600;color:#92400e">⚙️ Calibrá tu dispositivo antes de empezar</div>
-          <div style="font-size:12px;color:#b45309;margin-top:2px" id="pvt-calib-status">No calibrado — tocá para medir el offset de tu pantalla táctil</div>
+          <div style="font-size:14px;font-weight:600;color:#92400e">⚙️ Ajuste del dispositivo · una sola vez</div>
+          <div style="font-size:12px;color:#b45309;margin-top:2px" id="pvt-calib-status">Sin ajustar — mide la demora de tu pantalla. <b>No es el test de alerta y no queda en tus registros.</b></div>
         </div>
         <div style="color:#b45309;font-size:18px">›</div>
       </div>
@@ -1393,13 +1393,13 @@
 
 <!-- Modularización (paso 1): helpers de métricas de sueño en archivo aparte.
      Debe cargar ANTES del script principal para que sus funciones existan. -->
-<script src="js/dormetria-sleep-metrics.js?v=stg307-e49c20eb"></script>
-<script src="js/dormetria-motor-orientacion.js?v=stg307-b71206d1"></script>
-<script src="js/dormetria-summary-nuevo.js?v=stg307-e82cc1d4"></script>
-<script src="js/dormetria-render-resumen.js?v=stg307-6d21577d"></script>
-<script src="js/dormetria-tcci.js?v=stg307-a72b2624"></script>
-<script src="js/dormetria-tabla-orden.js?v=stg307-634bff20"></script>
-<script src="js/dormetria-motor-sugerencias.js?v=stg307-f660c354"></script>
+<script src="js/dormetria-sleep-metrics.js?v=stg308-e49c20eb"></script>
+<script src="js/dormetria-motor-orientacion.js?v=stg308-b71206d1"></script>
+<script src="js/dormetria-summary-nuevo.js?v=stg308-e82cc1d4"></script>
+<script src="js/dormetria-render-resumen.js?v=stg308-6d21577d"></script>
+<script src="js/dormetria-tcci.js?v=stg308-a72b2624"></script>
+<script src="js/dormetria-tabla-orden.js?v=stg308-634bff20"></script>
+<script src="js/dormetria-motor-sugerencias.js?v=stg308-f660c354"></script>
 <script>
 
 // Detect file:// protocol - CDN scripts won't load, show helpful message
@@ -1418,7 +1418,7 @@ if(window.location.protocol === 'file:'){
 
 // v20260520-final
 const SU='https://sojvsbwpqdwjuvezdhby.supabase.co';
-const APP_VERSION='stg307';
+const APP_VERSION='stg308';
 
 // BANNER DE STAGING. Esta copia apunta al MISMO proyecto de Supabase
 // que produccion: lo que se guarde aca toca datos de pacientes reales.
@@ -17788,7 +17788,24 @@ function finishCalibration(){
     'Offset táctil de <strong>'+offset+' ms</strong>. Se aplicará automáticamente en tus tests.')+
     '<div style="margin-top:10px;font-size:12px;color:var(--label-2);line-height:1.55;text-align:left">'+
     '<b>Estos números no se comparan con los del test.</b> Acá el estímulo aparece después de una cuenta 3–2–1: sabés exactamente cuándo, y podés anticiparte. En el test de alerta los intervalos son al azar, justamente para que no puedas. Un estímulo predecible sale entre 80 y 120 ms más rápido que uno impredecible, y además acá se toma tu respuesta más rápida (percentil 10), no el promedio.'+
-    '<br><br>Si la calibración y el test te dieran parecido, la calibración estaría mal hecha.</div>';
+    '<br><br>Si la calibración y el test te dieran parecido, la calibración estaría mal hecha.</div>'+
+    // ── "Los hace, dice que queda registrado, pero no lo ve en registros" ──
+    //
+    // Esta pantalla devuelve tres números grandes y un resultado. Para
+    // quien la usa es un test. Y es lo PRIMERO que aparece en la pantalla
+    // de alerta, en un cartel ámbar que decía "antes de empezar". O sea:
+    // la persona hace esto, ve un resultado, y nunca aparece en Registros
+    // —porque esto sólo va a localStorage, nunca a pvt_tests—.
+    //
+    // Que el aviso esté en el banner no alcanza: hay que decirlo también
+    // acá, cuando la persona está mirando el resultado y sacando la
+    // conclusión equivocada.
+    '<div style="margin-top:12px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;'+
+    'padding:11px 13px;font-size:12.5px;color:#92400e;line-height:1.5;text-align:left">'+
+    '<b>Esto no va a tus registros.</b> El ajuste queda guardado en este teléfono y se aplica solo. '+
+    'Lo que se registra en tu historial es el <b>test de alerta</b>, que es el otro — el de los '+
+    'círculos rojos que aparecen cuando menos lo esperás. Si venís haciendo esta pantalla y no ves '+
+    'nada en Registros, es por esto.</div>';
   if(stats) stats.innerHTML=
     '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;text-align:center">'+
     '<div><div style="font-size:11px;color:var(--label-2)">RT mínimo</div><div style="font-size:22px;font-weight:700;color:#1a4a3a">'+p10+'</div><div style="font-size:11px;color:var(--label-3)">ms</div></div>'+
@@ -26533,7 +26550,26 @@ async function finishDrivePVT(){
       });
       console.log('Drive PVT save response:',resp.status);
       if(resp.ok||resp.status===201){
-        showSuccessBanner(emoji+' Test guardado — TR: '+meanRT+'ms ('+rts.length+' reacciones)');
+        // ── La misma verificación que el PVT principal ────────────────
+        //
+        // mod287 agregó la relectura al test de alerta común y dejó ESTE
+        // afuera: misma tabla, mismo riesgo, arreglado a medias. Con RLS,
+        // INSERT y SELECT son políticas separadas: la fila puede entrar y
+        // después el dueño del dato no verla. El 201 no prueba nada.
+        let _v2 = null;
+        try{
+          _v2 = await db.get('pvt_tests?patient_email=eq.'+
+            encodeURIComponent(S.user.email)+'&order=created_at.desc&limit=1&select=id');
+        }catch(_r2){ console.warn('[PVT-drive] no se pudo releer:', (_r2&&_r2.message)||_r2); }
+        if(_v2 && _v2.length){
+          showSuccessBanner(emoji+' Test guardado — TR: '+meanRT+'ms ('+rts.length+' reacciones)');
+        } else if(_v2){
+          console.error('[PVT-drive] INSERT aceptado y la fila no se puede leer: '+
+                        'la política de SELECT de pvt_tests no cubre al paciente');
+          toast('El test se envió pero no aparece en tus registros. Está reportado.');
+        } else {
+          showSuccessBanner(emoji+' Test enviado — TR: '+meanRT+'ms');
+        }
       } else {
         const ed=await resp.json().catch(()=>({}));
         console.error('Drive PVT save FAILED:',resp.status,JSON.stringify(ed));
@@ -28930,6 +28966,96 @@ function showForgotPasswordPrompt(){
   });
 }
 
+// ── El logo, para el PDF ─────────────────────────────────────────────
+//
+// Se rasteriza el MISMO SVG que usa la app (dormetriaLogo), no una copia
+// de los paths. La forma de la luna no se toca: sólo cambia el color,
+// que es lo único que las variantes del logo pueden cambiar.
+function dmLogoPdf(fill){
+  return new Promise(function(res){
+    try{
+      if(typeof dormetriaLogo !== 'function') return res(null);
+      var svg = dormetriaLogo({ height:140, fill: fill || '#ffffff' });
+      var img = new Image();
+      img.onload = function(){
+        try{
+          var c = document.createElement('canvas');
+          c.width  = img.naturalWidth  || 706;
+          c.height = img.naturalHeight || 140;
+          c.getContext('2d').drawImage(img, 0, 0);
+          res({ datos: c.toDataURL('image/png'), w: c.width, h: c.height });
+        }catch(_){ res(null); }
+      };
+      img.onerror = function(){ res(null); };   // sin logo, el informe sale igual
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }catch(_){ res(null); }
+  });
+}
+window.dmLogoPdf = dmLogoPdf;
+
+// ── El actograma, dibujado en el PDF ─────────────────────────────────
+//
+// Vectorial, con las primitivas de jsPDF, no una captura del canvas de la
+// pantalla: el canvas puede no estar renderizado cuando se pide el
+// informe —y en ese caso saldría una imagen en blanco sin que nada
+// avise— y además una captura se ve mal impresa.
+//
+// EL EJE. Cada fila es UNA NOCHE y va de mediodía a mediodía. El offset 0
+// es el mediodía del día ANTERIOR a diary_date, porque diary_date es la
+// fecha de DESPERTAR. Con 24 h de ancho y ese origen, la medianoche queda
+// exactamente al centro — acá sí, porque el eje es fijo.
+function dmActogramaPdf(doc, noches, x, y, w, altoFila){
+  var MIN = 24*60;
+  var hhmm = function(v){
+    if(!v) return null;
+    var p = String(v).slice(0,5).split(':');
+    var h = parseInt(p[0],10), m = parseInt(p[1],10);
+    return (isNaN(h)||isNaN(m)) ? null : h*60+m;
+  };
+  // minutos desde el mediodía anterior (0 = 12:00 del día previo)
+  var desdeMediodia = function(min){ var d = min - 720; return d < 0 ? d + 1440 : d; };
+  var px = function(min){ return x + (min / MIN) * w; };
+
+  doc.setDrawColor(226,232,240); doc.setLineWidth(0.15);
+  doc.setFont('helvetica','normal'); doc.setFontSize(5.6); doc.setTextColor(150,158,166);
+  var alto = noches.length * altoFila;
+  for(var h3 = 0; h3 <= 24; h3 += 3){
+    var xx = x + (h3/24)*w;
+    doc.line(xx, y, xx, y + alto);
+    var hora = String((12 + h3) % 24);
+    if(hora.length < 2) hora = '0' + hora;
+    doc.text(hora, xx, y - 1.4, {align:'center'});
+  }
+  // La medianoche, marcada: es la referencia que uno busca primero.
+  doc.setDrawColor(148,163,184); doc.setLineWidth(0.3);
+  doc.line(x + w/2, y, x + w/2, y + alto);
+
+  noches.forEach(function(e, i){
+    var fy = y + i*altoFila;
+    if(i % 2 === 0){ doc.setFillColor(250,251,252); doc.rect(x, fy, w, altoFila, 'F'); }
+    // La etiqueta usa dmFilaActograma: el MISMO rótulo que la pantalla. Si
+    // acá dijera otra cosa, el paciente llevaría al centro de sueño un
+    // papel que contradice lo que ve en el teléfono.
+    doc.setFont('helvetica','normal'); doc.setFontSize(5.8); doc.setTextColor(110,120,130);
+    var rot = (typeof dmFilaActograma === 'function')
+      ? dmFilaActograma(e.diary_date) : String(e.diary_date||'');
+    doc.text(rot, x - 2, fy + altoFila*0.72, {align:'right'});
+
+    var ini = hhmm(e.bedtime), fin = hhmm(e.wake_time || e.get_up_time);
+    if(ini == null || fin == null) return;
+    var a = desdeMediodia(ini), b = desdeMediodia(fin);
+    if(b <= a) b += 1440;            // cruzó el mediodía siguiente
+    doc.setFillColor(26,74,58);
+    var hasta = Math.min(b, MIN);    // se corta en el eje, no se dibuja afuera
+    doc.rect(px(a), fy + altoFila*0.18, px(hasta)-px(a), altoFila*0.62, 'F');
+  });
+
+  doc.setDrawColor(203,213,225); doc.setLineWidth(0.2);
+  doc.rect(x, y, w, alto);
+}
+window.dmActogramaPdf = dmActogramaPdf;
+
+
 // ═══════════════════════════════════════════════════════════════════════
 // INFORME PARA LLEVAR AL PROFESIONAL
 // ═══════════════════════════════════════════════════════════════════════
@@ -28959,7 +29085,23 @@ async function exportInformeParaProfesional(modo){
       '&order=created_at.asc&select=*').catch(()=>[]);
     const cutoff=new Date(); cutoff.setDate(cutoff.getDate()-30);
     const d30=(diary||[]).filter(e=>new Date(e.diary_date)>=cutoff);
-    if(d30.length<5){ toast('Necesitás al menos 5 noches registradas'); return; }
+    // EL MENSAJE DECIA LA MITAD. El informe cubre el ULTIMO MES, pero el
+    // aviso decia "al menos 5 noches registradas" a secas: alguien con 20
+    // noches de hace dos meses leia que no tenia noches cargadas, y el
+    // boton parecia roto. Ahora dice cuantas hay en la ventana, cuantas
+    // faltan, y si el registro esta afuera lo nombra.
+    if(d30.length<5){
+      const _viejas=(diary||[]).length;
+      if(_viejas>=5){
+        const _ult=(diary||[])[0] && (diary||[])[0].diary_date;
+        toast('El informe cubre el último mes y ahí hay '+d30.length+
+              (d30.length===1?' noche':' noches')+'. Tenés '+_viejas+
+              ' en total, pero la más reciente es del '+(_ult||'—')+'.');
+      }else{
+        toast('El informe necesita 5 noches del último mes y hay '+d30.length+'.');
+      }
+      return;
+    }
 
     const edad = u.dob ? Math.floor((Date.now()-new Date(u.dob))/31557600000) : null;
     const met  = computeDiaryMetrics(d30);
@@ -28968,6 +29110,28 @@ async function exportInformeParaProfesional(modo){
 
     const {jsPDF}=window.jspdf;
     const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+    // ── Los símbolos que las fuentes base de jsPDF no tienen ───────
+    //
+    // El informe de una paciente decía: 'Se levanta "e30 min antes de la
+    // hora deseada'. El texto fuente dice ≥30: Helvetica/WinAnsi no tiene
+    // ≥ y jsPDF escupe basura en su lugar, sin error.
+    //
+    // Se parchea doc.text UNA vez, acá, en lugar de recordar el reemplazo
+    // en cada uno de los treinta lugares que escriben texto. Un arreglo
+    // que hay que acordarse de aplicar es un arreglo a medias.
+    const _MAPA_PDF = { '\u2265':'>=', '\u2264':'<=', '\u2248':'~', '\u00b1':'+/-',
+                        '\u2192':'->', '\u2190':'<-', '\u2713':'OK', '\u2714':'OK',
+                        '\u2026':'...', '\u2011':'-', '\u2212':'-' };
+    const _ansi = function(t){
+      if(t == null) return t;
+      if(Array.isArray(t)) return t.map(_ansi);
+      return String(t).replace(/[\u2265\u2264\u2248\u00b1\u2192\u2190\u2713\u2714\u2026\u2011\u2212]/g,
+                               function(c){ return _MAPA_PDF[c] || c; });
+    };
+    const _textOrig = doc.text.bind(doc);
+    doc.text = function(t, x, yy, op){ return _textOrig(_ansi(t), x, yy, op); };
+    const _splitOrig = doc.splitTextToSize.bind(doc);
+    doc.splitTextToSize = function(t, w, op){ return _splitOrig(_ansi(t), w, op); };
     const W=210, H=297, mg=16;
     let y=0;
     const fmtD=d=>{const x=new Date(d),p=n=>String(n).padStart(2,'0');return p(x.getDate())+'/'+p(x.getMonth()+1)+'/'+x.getFullYear();};
@@ -28983,8 +29147,19 @@ async function exportInformeParaProfesional(modo){
 
     // ── Encabezado ──
     doc.setFillColor(26,74,58); doc.rect(0,0,W,26,'F');
+    // El logo, si se pudo rasterizar. Si falla, el informe sale igual con
+    // el titulo solo: un informe sin logo sirve, uno que no se genera no.
+    let _logoAlto = 0;
+    try{
+      const _lg = await dmLogoPdf('#ffffff');
+      if(_lg && _lg.datos){
+        const _h = 5.2, _w = _h * (_lg.w / _lg.h);
+        doc.addImage(_lg.datos, 'PNG', mg, 4.6, _w, _h);
+        _logoAlto = _h;
+      }
+    }catch(_lgErr){ console.warn('[informe] logo:', (_lgErr&&_lgErr.message)||_lgErr); }
     doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.setTextColor(255,255,255);
-    doc.text('Informe de sueño',mg,13);
+    doc.text('Informe de sueño',mg,_logoAlto?16.5:13);
     doc.setFont('helvetica','normal'); doc.setFontSize(8);
     doc.text('Registro domiciliario · generado el '+fmtD(new Date()),mg,19);
     doc.setFontSize(9); doc.setFont('helvetica','bold');
@@ -29109,6 +29284,35 @@ async function exportInformeParaProfesional(modo){
       y+=3;
     }
 
+    // ── Actograma ──
+    //
+    // Va en TODOS los informes, no solo en el completo. El pedido fue
+    // "que le permita al paciente exportar un informe del último mes con
+    // el actograma y las métricas para presentar en un centro de sueño":
+    // el actograma es lo primero que mira alguien de un centro de sueño,
+    // asi que un informe sin él no sirve para lo que se pidió.
+    //
+    // Al final, después de las métricas y las escalas: es la evidencia
+    // cruda detrás de lo que se afirmó arriba, y se mira cuando se quiere
+    // verificar una afirmación, no antes.
+    try{
+      const _noches = d30.slice().sort(function(a,b){
+        return String(a.diary_date).localeCompare(String(b.diary_date));
+      });
+      if(_noches.length){
+        const _AF = 3.1;                                  // alto de cada fila, mm
+        salto(_noches.length*_AF + 22);
+        H2('Actograma · últimas ' + _noches.length + ' noches');
+        doc.setFont('helvetica','normal'); doc.setFontSize(7.4); doc.setTextColor(100,110,120);
+        doc.text('Cada fila es una noche, de mediodía a mediodía. La barra es el tiempo en cama declarado; '+
+                 'la línea del centro es la medianoche.', mg, y); y += 5.5;
+        dmActogramaPdf(doc, _noches, mg+22, y, W - mg*2 - 24, _AF);
+        y += _noches.length*_AF + 6;
+      }
+    }catch(_actErr){
+      console.warn('[informe] actograma:', (_actErr&&_actErr.message)||_actErr);
+    }
+
     // ── Límites ──
     if(_breve){
       salto(16);
@@ -29116,8 +29320,11 @@ async function exportInformeParaProfesional(modo){
       doc.setFont('helvetica','bold'); doc.setFontSize(8); doc.setTextColor(26,74,58);
       doc.text('Informe resumido', mg+3, y+0.5);
       doc.setFont('helvetica','normal'); doc.setFontSize(7.6); doc.setTextColor(90,100,110);
-      doc.text('Incluye lo esencial de las ultimas semanas. La version completa suma todas las escalas respondidas,', mg+3, y+4.4);
-      doc.text('el detalle metrico noche a noche y el actograma.', mg+3, y+7.6);
+      // Ya no promete el actograma: ahora viene en todos los informes.
+      // Prometer en el pie algo que el documento ya tiene adentro es la
+      // forma mas rapida de que el lector no lo busque.
+      doc.text('Incluye lo esencial del ultimo mes: patrones, metricas, escalas alteradas y el actograma.', mg+3, y+4.4);
+      doc.text('La version completa suma todas las escalas respondidas y el detalle noche a noche.', mg+3, y+7.6);
       y+=13;
     }
     H2('Límites de este informe');
