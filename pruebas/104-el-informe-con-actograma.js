@@ -60,14 +60,20 @@ r.seccion('2 · Las barras caen donde corresponde:');
   const win = { dmFilaActograma: d => String(d).slice(5) };
   const dibujar = new Function('window', src + '; return dmActogramaPdf;')(win);
 
+  // EL jsPDF DE VERDAD, no un doble hecho a mano. El doble anterior no
+  // tenía setLineDashPattern y la prueba se rompió al agregar las líneas
+  // punteadas de los promedios — o sea que el doble aprobaba cualquier
+  // método que yo inventara y rechazaba los que existen de verdad. Con
+  // la librería real, si llamo a algo que jsPDF no tiene, falla acá y no
+  // en el teléfono de un paciente.
+  const { jsPDF } = require('jspdf');
+  const real = new jsPDF({ orientation:'portrait', unit:'mm', format:'a4' });
   let fill = null; const barras = []; const lineas = [];
-  const doc = {
-    setDrawColor(){}, setLineWidth(){}, setFont(){}, setFontSize(){}, setTextColor(){},
-    setFillColor(a,b,c){ fill = a+','+b+','+c; },
-    line(x1){ lineas.push(x1); },
-    rect(x,y,w,h,st){ if(st==='F' && fill==='26,74,58') barras.push({x,w}); },
-    text(){}
-  };
+  const doc = Object.create(real);
+  doc.setFillColor = function(a,b,c){ fill = a+','+b+','+c; return real.setFillColor(a,b,c); };
+  doc.rect = function(x,y,w,h,st){ if(st==='F' && fill==='26,74,58') barras.push({x,w}); return real.rect(x,y,w,h,st); };
+  doc.line = function(x1,y1,x2,y2){ lineas.push(x1); return real.line(x1,y1,x2,y2); };
+
   const X = 30, W = 150;
   dibujar(doc, [
     { diary_date:'2026-11-02', bedtime:'23:00', wake_time:'07:00' },  // normal
@@ -184,8 +190,10 @@ r.seccion('6 · El logo, sin tocar la luna:');
 r.ok(/function dmLogoPdf\(/.test(app), 'hay una función que lo prepara para el PDF');
 r.ok(/dormetriaLogo\(\{ height:140, fill: fill/.test(app),
      'y usa el MISMO svg de la app, no una copia de los paths');
-r.ok(/doc\.addImage\(_lg\.datos, 'PNG', mg, 4\.6/.test(app),
-     'se dibuja en el encabezado');
+// mod314 cambio el encabezado a tres columnas y el logo se centra
+// verticalmente en vez de ir a una altura fija.
+r.ok(/doc\.addImage\(_lg\.datos, 'PNG', mg, 10 - _h\/2/.test(app),
+     'se dibuja a la izquierda del encabezado');
 r.ok(/img\.onerror = function\(\)\{ res\(null\); \}/.test(app),
      'y si falla, devuelve null en vez de colgarse');
 r.ok(/un informe sin logo sirve, uno que no se genera no/.test(app),

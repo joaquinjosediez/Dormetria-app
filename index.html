@@ -32,7 +32,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer crossorigin="anonymous" onerror="window._chartFailed=true"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js" defer crossorigin="anonymous" onerror="console.warn('chartjs-adapter no cargó')"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3/dist/chartjs-plugin-annotation.min.js" defer crossorigin="anonymous"></script>
-<link rel="stylesheet" href="css/styles.css?v=mod313-2b39cf81">
+<link rel="stylesheet" href="css/styles.css?v=mod314-2b39cf81">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -1397,13 +1397,13 @@
 
 <!-- Modularización (paso 1): helpers de métricas de sueño en archivo aparte.
      Debe cargar ANTES del script principal para que sus funciones existan. -->
-<script src="js/dormetria-sleep-metrics.js?v=mod313-e49c20eb"></script>
-<script src="js/dormetria-motor-orientacion.js?v=mod313-b71206d1"></script>
-<script src="js/dormetria-summary-nuevo.js?v=mod313-e82cc1d4"></script>
-<script src="js/dormetria-render-resumen.js?v=mod313-6d21577d"></script>
-<script src="js/dormetria-tcci.js?v=mod313-a72b2624"></script>
-<script src="js/dormetria-tabla-orden.js?v=mod313-634bff20"></script>
-<script src="js/dormetria-motor-sugerencias.js?v=mod313-f660c354"></script>
+<script src="js/dormetria-sleep-metrics.js?v=mod314-e49c20eb"></script>
+<script src="js/dormetria-motor-orientacion.js?v=mod314-b71206d1"></script>
+<script src="js/dormetria-summary-nuevo.js?v=mod314-e82cc1d4"></script>
+<script src="js/dormetria-render-resumen.js?v=mod314-6d21577d"></script>
+<script src="js/dormetria-tcci.js?v=mod314-a72b2624"></script>
+<script src="js/dormetria-tabla-orden.js?v=mod314-634bff20"></script>
+<script src="js/dormetria-motor-sugerencias.js?v=mod314-f660c354"></script>
 <script>
 
 // Detect file:// protocol - CDN scripts won't load, show helpful message
@@ -1422,7 +1422,7 @@ if(window.location.protocol === 'file:'){
 
 // v20260520-final
 const SU='https://sojvsbwpqdwjuvezdhby.supabase.co';
-const APP_VERSION='mod313';
+const APP_VERSION='mod314';
 
 // ─── PWA: registro del service worker e instalación ───
 // ─── PUSH TERCIARIZADO (OneSignal) ────────────────────────────────────────
@@ -29248,49 +29248,225 @@ function dmActogramaPdf(doc, noches, x, y, w, altoFila){
     return (isNaN(h)||isNaN(m)) ? null : h*60+m;
   };
   // minutos desde el mediodía anterior (0 = 12:00 del día previo)
-  var desdeMediodia = function(min){ var d = min - 720; return d < 0 ? d + 1440 : d; };
-  var px = function(min){ return x + (min / MIN) * w; };
+  var dm = function(min){ var d = min - 720; return d < 0 ? d + 1440 : d; };
+  var px = function(min){ return x + (Math.max(0,Math.min(MIN,min)) / MIN) * w; };
+  var barra = function(a, b, fy, alto, off){
+    if(a==null || b==null) return;
+    var A = dm(a), B = dm(b);
+    if(B <= A) B += 1440;
+    doc.rect(px(A), fy+off, px(Math.min(B,MIN))-px(A), alto, 'F');
+  };
 
+  var alto = noches.length * altoFila;
+
+  // Filas de fin de semana o día libre: fondo distinto, como en la app.
+  // Es lo que deja ver de un vistazo el jet lag social.
+  noches.forEach(function(e,i){
+    var d = new Date(String(e.diary_date)+'T12:00:00');
+    var libre = (e.day_type==='free') || d.getDay()===0 || d.getDay()===6;
+    if(libre){ doc.setFillColor(243,244,246); doc.rect(x, y+i*altoFila, w, altoFila, 'F'); }
+    else if(i%2===0){ doc.setFillColor(251,252,253); doc.rect(x, y+i*altoFila, w, altoFila, 'F'); }
+  });
+
+  // Rejilla cada 3 h con las horas escritas.
   doc.setDrawColor(226,232,240); doc.setLineWidth(0.15);
   doc.setFont('helvetica','normal'); doc.setFontSize(5.6); doc.setTextColor(150,158,166);
-  var alto = noches.length * altoFila;
   for(var h3 = 0; h3 <= 24; h3 += 3){
     var xx = x + (h3/24)*w;
     doc.line(xx, y, xx, y + alto);
-    var hora = String((12 + h3) % 24);
-    if(hora.length < 2) hora = '0' + hora;
+    var hora = String((12 + h3) % 24); if(hora.length<2) hora = '0'+hora;
     doc.text(hora, xx, y - 1.4, {align:'center'});
   }
-  // La medianoche, marcada: es la referencia que uno busca primero.
   doc.setDrawColor(148,163,184); doc.setLineWidth(0.3);
-  doc.line(x + w/2, y, x + w/2, y + alto);
+  doc.line(x + w/2, y, x + w/2, y + alto);   // medianoche
 
+  // ── Promedios de acostarse y de levantarse ────────────────────────
+  // Se promedian como ANGULOS, no como números: el promedio aritmético de
+  // 23:30 y 00:30 da 12:00, que es exactamente el mediodía y exactamente
+  // lo contrario de la respuesta.
+  var medioCircular = function(campo){
+    var sx=0, sy=0, n=0;
+    noches.forEach(function(e){
+      var t = hhmm(e[campo]); if(t==null) return;
+      var a = (t/1440)*2*Math.PI; sx += Math.cos(a); sy += Math.sin(a); n++;
+    });
+    if(!n) return null;
+    var ang = Math.atan2(sy/n, sx/n); if(ang<0) ang += 2*Math.PI;
+    return Math.round(ang/(2*Math.PI)*1440) % 1440;
+  };
+  var mBed = medioCircular('bedtime');
+  var mUp  = medioCircular('get_up_time') != null ? medioCircular('get_up_time') : medioCircular('wake_time');
+  var txtH = function(t){ var hh=Math.floor(t/60), mm=t%60;
+    return (hh<10?'0':'')+hh+':'+(mm<10?'0':'')+mm; };
+  [[mBed,'#1a4a3a'],[mUp,'#C8A96E']].forEach(function(par){
+    if(par[0]==null) return;
+    var xx = px(dm(par[0]));
+    doc.setDrawColor(par[1]); doc.setLineWidth(0.5); doc.setLineDashPattern([1,1],0);
+    doc.line(xx, y, xx, y+alto);
+    doc.setLineDashPattern([],0);
+  });
+
+  // ── Cada noche ────────────────────────────────────────────────────
   noches.forEach(function(e, i){
     var fy = y + i*altoFila;
-    if(i % 2 === 0){ doc.setFillColor(250,251,252); doc.rect(x, fy, w, altoFila, 'F'); }
-    // La etiqueta usa dmFilaActograma: el MISMO rótulo que la pantalla. Si
-    // acá dijera otra cosa, el paciente llevaría al centro de sueño un
-    // papel que contradice lo que ve en el teléfono.
     doc.setFont('helvetica','normal'); doc.setFontSize(5.8); doc.setTextColor(110,120,130);
     var rot = (typeof dmFilaActograma === 'function')
       ? dmFilaActograma(e.diary_date) : String(e.diary_date||'');
-    doc.text(rot, x - 2, fy + altoFila*0.72, {align:'right'});
+    doc.text(rot, x - 2, fy + altoFila*0.74, {align:'right'});
 
-    var ini = hhmm(e.bedtime), fin = hhmm(e.wake_time || e.get_up_time);
-    if(ini == null || fin == null) return;
-    var a = desdeMediodia(ini), b = desdeMediodia(fin);
-    if(b <= a) b += 1440;            // cruzó el mediodía siguiente
-    doc.setFillColor(26,74,58);
-    var hasta = Math.min(b, MIN);    // se corta en el eje, no se dibuja afuera
-    doc.rect(px(a), fy + altoFila*0.18, px(hasta)-px(a), altoFila*0.62, 'F');
+    var cama = hhmm(e.bedtime);
+    var desp = hhmm(e.wake_time);
+    var pie  = hhmm(e.get_up_time) != null ? hhmm(e.get_up_time) : desp;
+
+    // Pantallas: tramo ANTES de acostarse, para que se vea la proximidad,
+    // que es lo que importa y no la cantidad de minutos.
+    var pant = parseInt(e.screen_minutes,10);
+    if(cama!=null && !isNaN(pant) && pant>0){
+      doc.setFillColor(148,163,184);
+      barra(cama - Math.min(pant,180), cama, fy, altoFila*0.18, altoFila*0.06);
+    }
+    // Latencia: de acostarse a dormirse, tenue.
+    var lat = parseInt(e.sleep_latency_mins,10);
+    if(cama!=null && !isNaN(lat) && lat>0){
+      doc.setFillColor(167,196,183);
+      barra(cama, cama+Math.min(lat,240), fy, altoFila*0.56, altoFila*0.2);
+    }
+    // Sueño. Rosa si esa noche hubo menstruación, igual que en la app.
+    if(cama!=null && desp!=null){
+      var per = (typeof dmEsPeriodo==='function') ? dmEsPeriodo(e) : false;
+      if(per) doc.setFillColor(194,84,125); else doc.setFillColor(26,74,58);
+      barra(cama + (isNaN(lat)?0:Math.min(lat,240)), desp, fy, altoFila*0.56, altoFila*0.2);
+    }
+    // En cama ya despierto/a: de despertar a levantarse.
+    if(desp!=null && pie!=null && pie!==desp){
+      doc.setFillColor(203,213,225);
+      barra(desp, pie, fy, altoFila*0.56, altoFila*0.2);
+    }
+    // Siestas.
+    try{
+      var det = e.naps_detail || e.nap_detail;
+      if(typeof det === 'string' && det) det = JSON.parse(det);
+      doc.setFillColor(126,200,164);
+      if(Array.isArray(det) && det.length){
+        det.forEach(function(n){
+          var s0 = hhmm(n && (n.start||n.inicio));
+          var du = parseInt(n && (n.duration||n.dur),10) || 30;
+          if(s0!=null) barra(s0, s0+du, fy, altoFila*0.3, altoFila*0.24);
+        });
+      }else{
+        var s1 = hhmm(e.nap_start);
+        var d1 = parseInt(e.nap_minutes,10);
+        if(s1!=null && !isNaN(d1) && d1>0) barra(s1, s1+d1, fy, altoFila*0.3, altoFila*0.24);
+      }
+    }catch(_){}
+    // Marcas puntuales: ejercicio, cafeína y alcohol, en la hora en que
+    // ocurrieron. Un triangulito, un punto y un rombo: tres formas, no
+    // tres colores, para que se distingan impresas en blanco y negro.
+    var marca = function(t, forma, rgb){
+      if(t==null) return;
+      var cx = px(dm(t)), cy = fy + altoFila*0.90, s = altoFila*0.16;
+      doc.setFillColor(rgb[0],rgb[1],rgb[2]);
+      if(forma==='tri') doc.triangle(cx-s, cy+s, cx+s, cy+s, cx, cy-s, 'F');
+      else if(forma==='rombo') doc.triangle(cx-s, cy, cx, cy-s, cx+s, cy, 'F'),
+                               doc.triangle(cx-s, cy, cx, cy+s, cx+s, cy, 'F');
+      else doc.circle(cx, cy, s*0.8, 'F');
+    };
+    marca(hhmm(e.exercise_end), 'tri', [21,128,61]);
+    marca(hhmm(e.last_caffeine_time), 'punto', [120,53,15]);
+    marca(hhmm(e.last_alcohol_time), 'rombo', [136,19,55]);
   });
 
   doc.setDrawColor(203,213,225); doc.setLineWidth(0.2);
   doc.rect(x, y, w, alto);
+
+  return { mBed: mBed!=null?txtH(mBed):null, mUp: mUp!=null?txtH(mUp):null };
 }
 window.dmActogramaPdf = dmActogramaPdf;
 
 
+// ── Orientación para el profesional que recibe el informe ───────────
+//
+// Un párrafo corto al final que junta las tres fuentes —actograma,
+// cuestionarios y test de alerta— y propone pasos. No es un
+// diagnóstico y el texto nunca lo presenta como tal: dice qué mirar y
+// en qué orden, que es lo que un informe de registro domiciliario
+// puede sostener.
+//
+// Tres reglas que no se tocan:
+//   1. Cada afirmación nombra el dato del que sale. Sin eso, el párrafo
+//      es una opinión con formato de conclusión.
+//   2. Lo que no se midió se dice que no se midió. Un informe que calla
+//      lo que falta invita a asumir que está descartado.
+//   3. Los pasos van en orden de riesgo, no de prolijidad: primero lo
+//      que no se trata con conducta.
+function dmOrientacionInforme(ctx){
+  var d = [], pasos = [], falta = [];
+  var met = ctx.met || {}, sen = ctx.sen || {};
+  var esc = ctx.escalas || {};          // { id: {valor, alterada} }
+  var pvt = ctx.pvt || null;            // último test de alerta
+  var n   = ctx.noches || 0;
+  var val = function(id){ return esc[id] && esc[id].valor != null ? Number(esc[id].valor) : null; };
+
+  // ── 1 · Lo que muestra el registro ────────────────────────────────
+  if(sen.conciliacion)  d.push('dificultad para conciliar en varias noches por semana');
+  if(sen.mantenimiento) d.push('despertares con dificultad para retomar el sueño');
+  if(met.eficiencia != null && met.eficiencia < 85)
+    d.push('eficiencia de sueño del ' + Math.round(met.eficiencia) + '%');
+  if(met.tst != null && met.tst < 360)
+    d.push('tiempo total de sueño por debajo de 6 h');
+  if(ctx.sri != null && ctx.sri < 70)
+    d.push('regularidad baja (SRI ' + Math.round(ctx.sri) + ')');
+
+  // ── 2 · Banderas que cambian la conducta ──────────────────────────
+  var sb = val('stopbang'), ess = val('ess'), phq = val('phq9'), irls = val('irls');
+  if(sb != null && sb >= 5)
+    pasos.push('STOP-BANG ' + sb + ': corresponde estudio de sueño con registro respiratorio antes de cualquier intervención conductual.');
+  if(ess != null && ess >= 16)
+    pasos.push('Epworth ' + ess + ': somnolencia severa. Evaluar seguridad al conducir y descartar causa orgánica.');
+  else if(ess != null && ess >= 11)
+    pasos.push('Epworth ' + ess + ': somnolencia por encima de lo esperable, a contrastar con el tiempo en cama del registro.');
+  if(irls != null && irls >= 21)
+    pasos.push('IRLS ' + irls + ': piernas inquietas de intensidad alta. Ferritina y saturación de transferrina.');
+  if(phq != null && phq >= 15)
+    pasos.push('PHQ-9 ' + phq + ': el ánimo compromete el abordaje del insomnio y conviene tratarlo en paralelo.');
+
+  // ── 3 · El test de alerta, con su advertencia ─────────────────────
+  if(pvt && pvt.mean_rt != null){
+    var disp = (pvt.device_type === 'móvil') ? ' en teléfono' : '';
+    var adv = (pvt.device_type === 'móvil')
+      ? ' El valor absoluto no se compara con series de laboratorio: medido en pantalla táctil, el piso de reacción es más alto.'
+      : '';
+    d.push('test de vigilancia psicomotora' + disp + ' de ' + pvt.mean_rt + ' ms con ' +
+           (pvt.lapses != null ? pvt.lapses : '—') + ' lapsos' +
+           (pvt.duration_min ? ' en ' + pvt.duration_min + ' min' : '') + '.' + adv);
+  }
+
+  // ── 4 · Lo que no se midió ────────────────────────────────────────
+  if(sb == null)  falta.push('cribado de apnea (STOP-BANG)');
+  if(ess == null) falta.push('somnolencia diurna (Epworth)');
+  if(phq == null) falta.push('ánimo (PHQ-9)');
+  if(!pvt)        falta.push('test de alerta');
+
+  // ── 5 · El paso de fondo ──────────────────────────────────────────
+  if(sen.conciliacion || sen.mantenimiento ||
+     (met.eficiencia != null && met.eficiencia < 85)){
+    pasos.push('El patrón del registro es compatible con insomnio. La terapia cognitivo-conductual (TCC-I) es el tratamiento de primera línea según la guía AASM 2021, antes que la medicación.');
+  }
+  if(ctx.sri != null && ctx.sri < 70){
+    pasos.push('Antes de restringir tiempo en cama, estabilizar la hora de levantarse: con horarios irregulares la restricción se tolera mal.');
+  }
+  if(n < 14){
+    pasos.push('Extender el registro a 14 noches: con ' + n + ' la variabilidad entre semana y fin de semana se estima mal.');
+  }
+
+  return {
+    hallazgos: d,
+    pasos: pasos,
+    falta: falta,
+    hayAlgo: (d.length + pasos.length) > 0
+  };
+}
+window.dmOrientacionInforme = dmOrientacionInforme;
 // ═══════════════════════════════════════════════════════════════════════
 // INFORME PARA LLEVAR AL PROFESIONAL
 // ═══════════════════════════════════════════════════════════════════════
@@ -29399,24 +29575,28 @@ async function exportInformeParaProfesional(modo){
     doc.setFillColor(26,74,58); doc.rect(0,0,W,26,'F');
     // El logo, si se pudo rasterizar. Si falla, el informe sale igual con
     // el titulo solo: un informe sin logo sirve, uno que no se genera no.
-    let _logoAlto = 0;
+    // TRES COLUMNAS: logo a la izquierda, titulo al centro, paciente a la
+    // derecha. Antes el logo y el titulo competian por el mismo lugar y
+    // el titulo bajaba cuando habia logo, que es una posicion que depende
+    // de si una imagen cargo o no.
     try{
       const _lg = await dmLogoPdf('#ffffff');
       if(_lg && _lg.datos){
-        const _h = 5.2, _w = _h * (_lg.w / _lg.h);
-        doc.addImage(_lg.datos, 'PNG', mg, 4.6, _w, _h);
-        _logoAlto = _h;
+        const _h = 6.4, _w = _h * (_lg.w / _lg.h);
+        doc.addImage(_lg.datos, 'PNG', mg, 10 - _h/2, _w, _h);
       }
     }catch(_lgErr){ console.warn('[informe] logo:', (_lgErr&&_lgErr.message)||_lgErr); }
     doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.setTextColor(255,255,255);
-    doc.text('Informe de sueño',mg,_logoAlto?16.5:13);
-    doc.setFont('helvetica','normal'); doc.setFontSize(8);
-    doc.text('Registro domiciliario · generado el '+fmtD(new Date()),mg,19);
-    doc.setFontSize(9); doc.setFont('helvetica','bold');
-    doc.text(((u.name||'')+' '+(u.lname||'')).trim(),W-mg,13,{align:'right'});
-    doc.setFont('helvetica','normal'); doc.setFontSize(8);
+    doc.text('Informe de sueño', W/2, 11.6, {align:'center'});
+    doc.setFont('helvetica','normal'); doc.setFontSize(7.4);
+    doc.setTextColor(206,226,218);
+    doc.text('Registro domiciliario · generado el '+fmtD(new Date()), W/2, 16.6, {align:'center'});
+    doc.setFontSize(9.5); doc.setFont('helvetica','bold'); doc.setTextColor(255,255,255);
+    doc.text(((u.name||'')+' '+(u.lname||'')).trim(), W-mg, 11.6, {align:'right'});
+    doc.setFont('helvetica','normal'); doc.setFontSize(7.4); doc.setTextColor(206,226,218);
     doc.text([(edad!=null?(edad<2?dmEdadTxt(u.dob):edad+' años'):null),(u.sex||null),(u.country||null)]
-      .filter(Boolean).join(' · '),W-mg,19,{align:'right'});
+      .filter(Boolean).join(' · '), W-mg, 16.6, {align:'right'});
+    doc.setTextColor(55,65,81);
     y=34;
 
     // ── Qué es esto ──
@@ -29582,12 +29762,101 @@ async function exportInformeParaProfesional(modo){
         doc.setFont('helvetica','normal'); doc.setFontSize(7.4); doc.setTextColor(100,110,120);
         doc.text('Cada fila es una noche, de mediodía a mediodía. La barra es el tiempo en cama declarado; '+
                  'la línea del centro es la medianoche.', mg, y); y += 5.5;
-        dmActogramaPdf(doc, _noches, mg+22, y, W - mg*2 - 24, _AF);
-        y += _noches.length*_AF + 6;
+        const _prom = dmActogramaPdf(doc, _noches, mg+22, y, W - mg*2 - 24, _AF);
+        y += _noches.length*_AF + 4;
+        // Referencias. Sin esto el dibujo tiene seis colores y tres
+        // formas y nadie sabe cual es cual: un grafico que necesita que
+        // se lo expliquen aparte no sirve en una consulta de 15 minutos.
+        const _ref = function(tipo, rgb, txt, cx){
+          doc.setFillColor(rgb[0],rgb[1],rgb[2]);
+          if(tipo==='tri') doc.triangle(cx-0.9, y+1.9, cx+0.9, y+1.9, cx, y+0.3, 'F');
+          else if(tipo==='rombo'){ doc.triangle(cx-0.9,y+1.1,cx,y+0.2,cx+0.9,y+1.1,'F');
+                                   doc.triangle(cx-0.9,y+1.1,cx,y+2.0,cx+0.9,y+1.1,'F'); }
+          else if(tipo==='punto') doc.circle(cx, y+1.1, 0.8, 'F');
+          else doc.rect(cx-1.6, y+0.4, 3.2, 1.6, 'F');
+          doc.setFont('helvetica','normal'); doc.setFontSize(5.8); doc.setTextColor(100,110,120);
+          doc.text(txt, cx+2.6, y+1.8);
+          return cx + 2.6 + doc.getTextWidth(txt) + 4.5;
+        };
+        let _cx = mg+22;
+        _cx = _ref('barra',[26,74,58],'sueño',_cx);
+        _cx = _ref('barra',[167,196,183],'latencia',_cx);
+        _cx = _ref('barra',[203,213,225],'en cama despierto/a',_cx);
+        _cx = _ref('barra',[126,200,164],'siesta',_cx);
+        _cx = _ref('barra',[148,163,184],'pantallas',_cx);
+        _cx = _ref('barra',[194,84,125],'menstruación',_cx);
+        _cx = _ref('tri',[21,128,61],'ejercicio',_cx);
+        _cx = _ref('punto',[120,53,15],'cafeína',_cx);
+        _cx = _ref('rombo',[136,19,55],'alcohol',_cx);
+        y += 4.5;
+        if(_prom && (_prom.mBed || _prom.mUp)){
+          doc.setFont('helvetica','normal'); doc.setFontSize(7.2); doc.setTextColor(90,100,110);
+          doc.text('Líneas punteadas: hora promedio de acostarse ('+(_prom.mBed||'—')+
+                   ') y de levantarse ('+(_prom.mUp||'—')+'). '+
+                   'Promediadas como ángulos horarios, no como números: el promedio de 23:30 y 00:30 es 00:00, no el mediodía. '+
+                   'Filas con fondo gris: fin de semana o día libre.', mg, y);
+          y += 4;
+          doc.text(doc.splitTextToSize('', W-mg*2), mg, y);
+        }
+        y += 4;
       }
     }catch(_actErr){
       console.warn('[informe] actograma:', (_actErr&&_actErr.message)||_actErr);
     }
+
+    // ── Orientación ──
+    //
+    // Va al final a propósito: es lo único del informe que interpreta, y
+    // tiene que leerse después de los datos de los que sale, no antes.
+    try{
+      const _escMap = {};
+      (recs||[]).forEach(function(rr){
+        if(!rr || !rr.scale_id) return;
+        const _p = _escMap[rr.scale_id];
+        if(!_p || new Date(rr.created_at) > new Date(_p.fecha))
+          _escMap[rr.scale_id] = { valor: rr.score, fecha: rr.created_at };
+      });
+      let _pvt = null;
+      try{
+        const _pv = await db.get('pvt_tests?patient_email=eq.'+encodeURIComponent(u.email)+
+          '&order=created_at.desc&limit=1&select=mean_rt,lapses,device_type,duration_min,created_at')
+          .catch(function(){ return []; });
+        if(_pv && _pv.length) _pvt = _pv[0];
+      }catch(_){}
+      let _sri = null;
+      try{ const _r = computeSleepRegularity(d30); if(_r && _r.sri != null) _sri = _r.sri; }catch(_){}
+      const _sen = (typeof dmSenalesDelDiario==='function') ? dmSenalesDelDiario(d30) : {};
+      const _o = dmOrientacionInforme({ met:met, sen:_sen, escalas:_escMap, pvt:_pvt,
+                                        noches:d30.length, sri:_sri });
+      if(_o && _o.hayAlgo){
+        salto(30);
+        H2('Orientación · qué mirar y en qué orden');
+        doc.setFillColor(240,253,250); doc.setDrawColor(126,200,164); doc.setLineWidth(0.3);
+        const _y0 = y - 4;
+        let _yy = y + 1;
+        doc.setFont('helvetica','normal'); doc.setFontSize(7.8); doc.setTextColor(55,65,81);
+        if(_o.hallazgos.length){
+          const _t1 = doc.splitTextToSize('En el registro: ' + _o.hallazgos.join('; ') + '.', W-mg*2-8);
+          doc.text(_t1, mg+4, _yy); _yy += _t1.length*3.3 + 2;
+        }
+        _o.pasos.forEach(function(p, k){
+          const _t = doc.splitTextToSize((k+1)+'. '+p, W-mg*2-10);
+          doc.text(_t, mg+6, _yy); _yy += _t.length*3.3 + 1.4;
+        });
+        if(_o.falta.length){
+          doc.setTextColor(120,113,108);
+          const _t2 = doc.splitTextToSize('No se midió en este período: ' + _o.falta.join(', ') +
+            '. No está descartado: no se evaluó.', W-mg*2-8);
+          doc.text(_t2, mg+4, _yy+1); _yy += _t2.length*3.3 + 2;
+        }
+        doc.setTextColor(120,113,108); doc.setFontSize(7);
+        const _t3 = doc.splitTextToSize('Esto es una orientación sobre qué revisar, no un diagnóstico. '+
+          'Los criterios ICSD-3 piden frecuencia, duración y repercusión diurna, que se establecen en la entrevista.', W-mg*2-8);
+        doc.text(_t3, mg+4, _yy+1); _yy += _t3.length*3 + 2;
+        doc.roundedRect(mg, _y0, W-mg*2, _yy-_y0, 2, 2, 'S');
+        y = _yy + 5;
+      }
+    }catch(_oErr){ console.warn('[informe] orientación:', (_oErr&&_oErr.message)||_oErr); }
 
     // ── Límites ──
     if(_breve){
