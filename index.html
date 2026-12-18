@@ -32,7 +32,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer crossorigin="anonymous" onerror="window._chartFailed=true"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js" defer crossorigin="anonymous" onerror="console.warn('chartjs-adapter no cargó')"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3/dist/chartjs-plugin-annotation.min.js" defer crossorigin="anonymous"></script>
-<link rel="stylesheet" href="css/styles.css?v=mod314-2b39cf81">
+<link rel="stylesheet" href="css/styles.css?v=mod315-2b39cf81">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -1397,13 +1397,13 @@
 
 <!-- Modularización (paso 1): helpers de métricas de sueño en archivo aparte.
      Debe cargar ANTES del script principal para que sus funciones existan. -->
-<script src="js/dormetria-sleep-metrics.js?v=mod314-e49c20eb"></script>
-<script src="js/dormetria-motor-orientacion.js?v=mod314-b71206d1"></script>
-<script src="js/dormetria-summary-nuevo.js?v=mod314-e82cc1d4"></script>
-<script src="js/dormetria-render-resumen.js?v=mod314-6d21577d"></script>
-<script src="js/dormetria-tcci.js?v=mod314-a72b2624"></script>
-<script src="js/dormetria-tabla-orden.js?v=mod314-634bff20"></script>
-<script src="js/dormetria-motor-sugerencias.js?v=mod314-f660c354"></script>
+<script src="js/dormetria-sleep-metrics.js?v=mod315-e49c20eb"></script>
+<script src="js/dormetria-motor-orientacion.js?v=mod315-b71206d1"></script>
+<script src="js/dormetria-summary-nuevo.js?v=mod315-e82cc1d4"></script>
+<script src="js/dormetria-render-resumen.js?v=mod315-6d21577d"></script>
+<script src="js/dormetria-tcci.js?v=mod315-a72b2624"></script>
+<script src="js/dormetria-tabla-orden.js?v=mod315-634bff20"></script>
+<script src="js/dormetria-motor-sugerencias.js?v=mod315-f660c354"></script>
 <script>
 
 // Detect file:// protocol - CDN scripts won't load, show helpful message
@@ -1422,7 +1422,7 @@ if(window.location.protocol === 'file:'){
 
 // v20260520-final
 const SU='https://sojvsbwpqdwjuvezdhby.supabase.co';
-const APP_VERSION='mod314';
+const APP_VERSION='mod315';
 
 // ─── PWA: registro del service worker e instalación ───
 // ─── PUSH TERCIARIZADO (OneSignal) ────────────────────────────────────────
@@ -18042,7 +18042,42 @@ function showPVTReminderBanner(targetMins){
 }
 
 
+// ── Traza del test de alerta ───────────────────────────
+//
+// Tres veces seguidas el test falló y tres veces hubo que pedir la
+// consola. Esto lo cuenta solo: cada paso de pvtFinish deja una fila en
+// client_errors, que es la única tabla con INSERT abierto para anon.
+//
+// Es fire-and-forget y va envuelto en try: la traza NO puede ser el
+// motivo de que el test falle. Y son ~8 filas por test, no un log.
+//
+// TEMPORAL. Se saca cuando el problema esté cerrado — un diagnóstico que
+// se queda prendido para siempre es basura en una tabla clinica.
+function dmPvtTraza(paso, datos){
+  try{
+    const cuerpo = {
+      app_version: (typeof APP_VERSION!=='undefined') ? APP_VERSION : '?',
+      kind: 'pvt-traza',
+      message: String(paso),
+      stack: JSON.stringify(datos||{}).slice(0, 700),
+      source: 'pvtFinish',
+      screen: (function(){ try{ const x=document.querySelector('.screen.active'); return x?x.id:''; }catch(_){ return ''; } })(),
+      user_email: (typeof S!=='undefined' && S && S.user && S.user.email) || null,
+      user_agent: navigator.userAgent.slice(0,160)
+    };
+    fetch(SU + '/rest/v1/client_errors', {
+      method:'POST',
+      headers:{ 'apikey':SK, 'Authorization':'Bearer '+SK,
+                'Content-Type':'application/json', 'Prefer':'return=minimal' },
+      body: JSON.stringify(cuerpo), keepalive: true
+    }).catch(function(){});
+  }catch(_){}
+}
+window.dmPvtTraza = dmPvtTraza;
+
 async function pvtFinish(){
+  dmPvtTraza('1-entra', { reentrante: !!S.pvtFinishing, rts: (S.pvtRTs||[]).length,
+                          dur: S.pvtDuration, hayUser: !!(S.user && S.user.email) });
   if(S.pvtFinishing){ console.warn('[PVT] pvtFinish reentrante, se ignora'); return; }
   S.pvtFinishing=true;
   S.pvtState='done';
@@ -18054,7 +18089,23 @@ async function pvtFinish(){
   pvtStop();
   S.pvtFinishing=true;
   pvtRemoveListeners();
-  if(!S.pvtRTs.length){S.pvtFinishing=false;pvtSetMsg('Sin reacciones','');return;}
+  if(!S.pvtRTs.length){dmPvtTraza('2-sin-reacciones',{});S.pvtFinishing=false;pvtSetMsg('Sin reacciones','');return;}
+  // ── ESTO VA ANTES DEL try, Y ES EL BUG DE "ME MANDA A INICIO" ─────
+  //
+  // En mod310 lo declare DENTRO del try y el catch lo lee. Un `let` de un
+  // bloque no existe en el bloque hermano: en cuanto algo fallaba adentro
+  // del try, el catch tiraba ReferenceError sobre _guardado, caia en su
+  // propio catch de ultimo recurso —el que hace showScreen('home')— y la
+  // persona terminaba en la pantalla de inicio sin resultado y sin motivo.
+  //
+  // O sea: el bloque que existe para EXPLICAR el error era el que lo
+  // tapaba. Y mi arreglo de mod313, que evita irse a inicio, vive en una
+  // rama a la que nunca se llegaba.
+  //
+  //   null  = no se intento guardar
+  //   true  = se guardo Y se pudo releer
+  //   false = fallo
+  let _guardado = null;
   try{
   const now=new Date();const testHour=now.getHours();const dur=S.pvtDuration||5;const priorSleep=S.pvtPriorSleep||null;
   // El umbral de lapso NO es 500 ms para cualquier duración. Basner, Mollicone
@@ -18124,7 +18175,18 @@ async function pvtFinish(){
   // el POST había sido rechazado, la persona leía que quedó guardado y
   // no quedó. Es el mismo defecto que ya se corrigió tres veces en esta
   // app, vivo en el camino del PVT.
-  let _guardado = null;   // null = no se intentó · true = releído · false = falló
+  // El argumento de la traza se arma adentro de un try. dmPvtTraza ya
+  // atrapa todo, pero sus ARGUMENTOS se evaluan antes de llamarla: si
+  // dmPisoDispositivo lanzara, el diagnostico seria el que impide
+  // guardar. Un instrumento no puede ser la causa de lo que mide.
+  try{
+    let _piso = null;
+    try{ if(typeof dmPisoDispositivo==='function') _piso = dmPisoDispositivo(); }catch(_){}
+    dmPvtTraza('3-calculado', { dur:dur, meanRT:meanRT, lapses:lapses, sd:sd,
+                                nSerie:serie.length, piso:_piso,
+                                offset:DEVICE_OFFSET, umbral:LAPSO_MS,
+                                entraAlGuardado:(dur>=3 && !!S.user) });
+  }catch(_){}
   if(dur>=3&&S.user){
     console.log('Simple PVT save: rt='+meanRT+' lapses='+lapses+' dur='+S.pvtDuration);
   // Se guardan la duración y el umbral usado: sin eso, un registro viejo no
@@ -18141,7 +18203,9 @@ async function pvtFinish(){
     try{
       console.log('Saving PVT: user='+S.user.email+' dur='+dur+' rt='+meanRT);
       const _postPvt=async(body)=>fetch(SU+'/rest/v1/pvt_tests',{method:'POST',headers:{'apikey':SK,'Authorization':await db._getAuthHeader(),'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify(body)});
+      dmPvtTraza('4-antes-del-post', { email:S.user.email });
       let pvtResp=await _postPvt(Object.assign({},eBase,eExtra));
+      dmPvtTraza('5-post', { status:pvtResp.status, ok:pvtResp.ok });
       if(pvtResp.status===400||pvtResp.status===404){
         const ed0=await pvtResp.clone().json().catch(()=>({}));
         console.warn('PVT: reintento sin columnas nuevas —',ed0.message||pvtResp.status);
@@ -18168,6 +18232,7 @@ async function pvtFinish(){
           _vuelta = await db.get('pvt_tests?patient_email=eq.'+
             encodeURIComponent(S.user.email)+'&order=created_at.desc&limit=1&select=id,mean_rt');
         }catch(_rl){ console.warn('[PVT] no se pudo releer:', (_rl&&_rl.message)||_rl); }
+        dmPvtTraza('6-relectura', { filas: _vuelta ? _vuelta.length : null });
         if(_vuelta && _vuelta.length){
           _guardado = true;
           console.log('PVT saved OK');
@@ -18250,11 +18315,15 @@ async function pvtFinish(){
       : '<b>Este test no se guard\u00f3.</b> Puede ser que no haya sesi\u00f3n iniciada o que la duraci\u00f3n sea menor a 3 minutos.';
     cont.insertBefore(_av, cont.firstChild.nextSibling);
   }
+  dmPvtTraza('7-render-ok', { guardado:_guardado, hayCont: !!cont });
   showScreen('pvt-result');
   setTimeout(()=>{killChart('pvth');const ctx=document.getElementById('pvt-hist');if(!ctx)return;const buckets=new Array(10).fill(0);valid.forEach(r=>{buckets[Math.min(9,Math.floor(r/100))]++;});S.charts.pvth=new Chart(ctx,{type:'bar',data:{labels:['<100','100','200','300','400','500','600','700','800','900+'],datasets:[{data:buckets,backgroundColor:buckets.map((_,i)=>i<5?'#1a4a3a99':'#9b1c1c99'),borderRadius:3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:9}},grid:{display:false}},y:{beginAtZero:true,ticks:{font:{size:10},stepSize:1},grid:{color:'rgba(0,0,0,0.04)'}}}}});},150);
   }catch(err){
     // Si algo en el procesamiento/render falla, mostrar al menos un mensaje útil
     console.error('[PVT] pvtFinish error:', err);
+    dmPvtTraza('X-error', { msg:(err&&err.message)||String(err),
+                            stack:((err&&err.stack)||'').slice(0,400),
+                            guardado: (typeof _guardado!=='undefined') ? _guardado : 'n/d' });
     // Al buffer local, explicitamente. No alcanza con console.error: el
     // enganche global puede no estar, el remoto puede estar bloqueado
     // por CORS —lo esta— y el buffer es lo unico que sobrevive a cerrar
