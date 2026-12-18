@@ -32,7 +32,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer crossorigin="anonymous" onerror="window._chartFailed=true"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js" defer crossorigin="anonymous" onerror="console.warn('chartjs-adapter no cargó')"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3/dist/chartjs-plugin-annotation.min.js" defer crossorigin="anonymous"></script>
-<link rel="stylesheet" href="css/styles.css?v=stg310-2b39cf81">
+<link rel="stylesheet" href="css/styles.css?v=stg311-2b39cf81">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -906,7 +906,7 @@
   </div>
   <div class="scroll" id="pvt-result-content"></div>
   <div style="padding:16px;display:flex;gap:10px">
-    <button class="btn btn-s" style="flex:1" onclick="loadPVTHistoryInline();showPVTTab('hist',document.getElementById('pvt-tab-hist'));navTo('pvt')">Ver registros</button>
+    <button class="btn btn-s" style="flex:1" onclick="dmVerRegistrosPvt()">Ver registros</button>
     <button class="btn btn-g" style="flex:1" onclick="navTo('pvt')">Nuevo test</button>
   </div>
 </div>
@@ -1393,13 +1393,13 @@
 
 <!-- Modularización (paso 1): helpers de métricas de sueño en archivo aparte.
      Debe cargar ANTES del script principal para que sus funciones existan. -->
-<script src="js/dormetria-sleep-metrics.js?v=stg310-e49c20eb"></script>
-<script src="js/dormetria-motor-orientacion.js?v=stg310-b71206d1"></script>
-<script src="js/dormetria-summary-nuevo.js?v=stg310-e82cc1d4"></script>
-<script src="js/dormetria-render-resumen.js?v=stg310-6d21577d"></script>
-<script src="js/dormetria-tcci.js?v=stg310-a72b2624"></script>
-<script src="js/dormetria-tabla-orden.js?v=stg310-634bff20"></script>
-<script src="js/dormetria-motor-sugerencias.js?v=stg310-f660c354"></script>
+<script src="js/dormetria-sleep-metrics.js?v=stg311-e49c20eb"></script>
+<script src="js/dormetria-motor-orientacion.js?v=stg311-b71206d1"></script>
+<script src="js/dormetria-summary-nuevo.js?v=stg311-e82cc1d4"></script>
+<script src="js/dormetria-render-resumen.js?v=stg311-6d21577d"></script>
+<script src="js/dormetria-tcci.js?v=stg311-a72b2624"></script>
+<script src="js/dormetria-tabla-orden.js?v=stg311-634bff20"></script>
+<script src="js/dormetria-motor-sugerencias.js?v=stg311-f660c354"></script>
 <script>
 
 // Detect file:// protocol - CDN scripts won't load, show helpful message
@@ -1418,7 +1418,7 @@ if(window.location.protocol === 'file:'){
 
 // v20260520-final
 const SU='https://sojvsbwpqdwjuvezdhby.supabase.co';
-const APP_VERSION='stg310';
+const APP_VERSION='stg311';
 
 // BANNER DE STAGING. Esta copia apunta al MISMO proyecto de Supabase
 // que produccion: lo que se guarde aca toca datos de pacientes reales.
@@ -17448,6 +17448,18 @@ function toggleHomeBanner(){
   body.style.display=open?'none':'block';
   if(chev) chev.style.transform=open?'':'rotate(90deg)';
 }
+// Ir al historial del test de alerta. Vive en una funcion porque lo
+// llaman dos botones y antes cada uno lo hacia a su manera, con las
+// tres llamadas sueltas y en distinto orden.
+function dmVerRegistrosPvt(){
+  try{
+    if(typeof navTo==='function') navTo('pvt');            // primero la pantalla
+    const b = document.getElementById('pvt-tab-hist');
+    showPVTTab('hist', b);                                  // despues la pestana
+  }catch(e){ console.warn('[PVT] no se pudo abrir el historial:', (e&&e.message)||e); }
+}
+window.dmVerRegistrosPvt = dmVerRegistrosPvt;
+
 function showPVTTab(tab, btn){
   // Update tab buttons
   document.querySelectorAll('[id^="pvt-tab-"]').forEach(b=>{
@@ -17944,7 +17956,16 @@ async function pvtFinish(){
   // —algunos autores hablan de "long lapses"— pero sí las separa: hoy quedaban
   // fuera del promedio (el filtro r<=1000 de arriba) y no se contaban en
   // ningún lado, o sea que desaparecían sin dejar rastro.
-  const lapsosLargos=serie.filter(r=>r>1000).length;
+  // La cuenta de estas respuestas vive mas abajo, DESPUES de que exista
+  // `serie`. Aca estaba antes, y `serie` se declara con const 18 lineas
+  // mas adelante: zona muerta temporal, o sea ReferenceError en CADA
+  // test, siempre, desde mod215 (23/09). pvtFinish se iba al catch antes
+  // de llegar a guardar, y el catch decia "El registro se guardo".
+  // Por eso no hay un solo test en la base despues de agosto y no hubo
+  // un solo reporte: la pantalla felicitaba igual.
+  //
+  // node --check no lo agarra —es sintaxis valida— y la suite tampoco,
+  // porque nadie ejecutaba pvtFinish. La prueba 106 ahora lo ejecuta.
   // ── Device calibration ──
   // Use calibrated offset from device calibration test, or heuristic fallback
   const DEVICE_OFFSET = getDeviceOffset(); // from calibration or heuristic
@@ -17963,6 +17984,11 @@ async function pvtFinish(){
   // arranques falsos y no entran en el tiempo medio (Basner y Dinges).
   const arranquesFalsos = rtCorr.filter(r => r < 100).length;
   const serie = rtCorr.filter(r => r >= 100);
+  // Respuestas de mas de un segundo. La literatura no tiene un nombre
+  // unico —algunos autores hablan de "long lapses"— pero si las separa:
+  // quedan fuera del promedio (el filtro r<=1000 de abajo) y sin esto no
+  // se contaban en ningun lado, o sea que desaparecian sin dejar rastro.
+  const lapsosLargos = serie.filter(r => r > 1000).length;
   const valid = serie.filter(r => r <= 1000);
   const lapses = serie.filter(r => r > LAPSO_MS).length;
   const rawMeanRT = valid.length?Math.round(valid.reduce((a,b)=>a+b)/valid.length):999;
@@ -18062,7 +18088,7 @@ async function pvtFinish(){
   }
   const timeStr=now.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});const dateStr=now.toLocaleDateString('es-AR',{day:'2-digit',month:'short'});
   const cont=document.getElementById('pvt-result-content');
-  if(cont)cont.innerHTML=`<div style="background:var(--g800);padding:28px 20px;text-align:center"><div style="font-size:44px;margin-bottom:8px">${emoji}</div><div style="font-size:20px;font-weight:500;color:#f0faf7">${level}</div><div style="font-size:12px;color:var(--g200);margin-top:6px">${dateStr} · ${timeStr} · ${dur}min${priorSleep?' · 🛏 '+priorSleep+'h':''}</div></div><div style="padding:20px"><div style="background:${color}18;border:1px solid ${color}44;border-radius:var(--r);padding:12px 14px;font-size:13px;color:${color};margin-bottom:16px">${msg}</div><div class="sec-title">Contexto circadiano</div><div style="background:${circBand.bg};border-radius:var(--r);padding:10px 14px;margin-bottom:14px;font-size:13px;color:${circBand.color}"><strong>${circBand.name}</strong> · ${timeStr}<br><span style="font-size:12px">Referencia poblacional: ${circRef} ms</span></div><div class="sec-title">Tus métricas</div><div class="info-row"><span class="info-label">Tiempo de reacción promedio</span><div style="text-align:right"><div style="font-size:16px;font-weight:500;color:${rtCat.color}">${meanRT} ms</div><div style="font-size:11px;color:var(--ink3)">Ref. de laboratorio: ${circRef} ms · ${deviation>=0?'+':''}${deviation} ms</div></div></div>${deviation>60&&deviceType==='móvil'?`<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin:2px 0 12px;font-size:12px;color:#475569;line-height:1.55"><b>Ese "+${deviation} ms" no significa lo que parece.</b> La referencia sale de PVT hechos con un dispositivo dedicado, botón físico y pantalla de respuesta inmediata. Un test en el navegador de un teléfono agrega latencia de toque, de evento y de dibujado que la calibración descuenta solo en parte. Es normal que acá te cueste bajar de 350–400 ms aunque estés perfectamente alerta.<br><br>Lo interpretable es <b>tu serie contra vos mismo</b>: mismo teléfono, misma duración, mismo dedo, distintos días. La comparación contra la referencia poblacional es orientativa, nada más.</div>`:''}<div class="info-row"><span class="info-label">Variabilidad (DS)</span><div style="text-align:right"><div style="font-size:16px;font-weight:500;color:${sd>80?'#9a3412':sd>50?'#92400e':'#14532d'}">${sd} ms</div><div style="font-size:11px;color:var(--ink3)">${sd>80?'Alta — posible fatiga':sd>50?'Moderada':'Baja — consistente'}</div></div></div><div class="info-row"><span class="info-label">Lapsos (&gt; ${LAPSO_MS} ms)</span><div style="text-align:right"><div style="font-size:16px;font-weight:500;color:${lapses>lapseRef+1?'#9b1c1c':lapses>0?'#92400e':'#14532d'}">${lapses}</div><div style="font-size:11px;color:var(--ink3)">Esperado: ≤${lapseRef}</div></div></div>${dur<=3?`<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:12px;color:#92400e;line-height:1.55"><b>Ojo con comparar este número.</b> En el test de 3 minutos el umbral de lapso es <b>355 ms</b>, no 500: el test es más corto y más rápido, salen menos respuestas lentas, y con 500 se contarían muchas menos fallas de las que hubo. Con 355 la sensibilidad iguala a la del test de 10 minutos (Basner, Mollicone y Dinges, <i>Acta Astronautica</i> 2011).<br><br>Por eso <b>los lapsos de un test de 3 minutos no se comparan con los de uno de 5 o 10</b>. Si vas a seguir tu evolución en el tiempo, conviene usar siempre <b>el de 5 minutos como base</b> y repetir esa misma duración.</div>`:''}<div class="info-row"><span class="info-label">Respuestas de más de 1 s</span><div style="text-align:right"><div style="font-size:16px;font-weight:500;color:${lapsosLargos>0?'#9b1c1c':'#14532d'}">${lapsosLargos}</div><div style="font-size:11px;color:var(--ink3)">${lapsosLargos>0?'quedan fuera del promedio':'ninguna'}</div></div></div><div class="info-row"><span class="info-label">Arranques falsos (&lt; 100 ms)</span><div style="text-align:right"><div style="font-size:16px;font-weight:500;color:${arranquesFalsos>2?'#9a3412':'#14532d'}">${arranquesFalsos}</div><div style="font-size:11px;color:var(--ink3)">${arranquesFalsos>2?'muchos: se adelantó al estímulo':'no entran en el promedio'}</div></div></div><div class="info-row"><span class="info-label">Reacciones</span><span class="info-val">${S.pvtRTs.length}</span></div>${DEVICE_OFFSET?`<div style="font-size:11px;color:var(--ink3);line-height:1.5;padding:8px 0 0">Se descontaron <b>${Math.abs(DEVICE_OFFSET)} ms</b> de latencia de tu pantalla, medidos en la calibración. El tiempo medio y los lapsos salen los dos de la serie corregida.</div>`:''}<div class="divider"></div><div class="sec-title">Distribución (ms)</div><div style="height:140px;position:relative;margin-bottom:6px"><canvas id="pvt-hist"></canvas></div><div style="display:flex;gap:10px;margin-top:16px"><button class="btn btn-s" onclick="showPVT()" style="flex:1">Repetir</button><button class="btn btn-g" onclick="goHomeCtx()" style="flex:1">Inicio</button></div></div>`;
+  if(cont)cont.innerHTML=`<div style="background:var(--g800);padding:28px 20px;text-align:center"><div style="font-size:44px;margin-bottom:8px">${emoji}</div><div style="font-size:20px;font-weight:500;color:#f0faf7">${level}</div><div style="font-size:12px;color:var(--g200);margin-top:6px">${dateStr} · ${timeStr} · ${dur}min${priorSleep?' · 🛏 '+priorSleep+'h':''}</div><div style="display:flex;justify-content:center;gap:26px;margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.14)"><div><div style="font-size:26px;font-weight:600;color:#fff;line-height:1.1">${meanRT}<span style="font-size:13px;font-weight:400;color:var(--g200)"> ms</span></div><div style="font-size:11px;color:var(--g200);margin-top:2px">tiempo medio</div></div><div><div style="font-size:26px;font-weight:600;color:#fff;line-height:1.1">${lapses}</div><div style="font-size:11px;color:var(--g200);margin-top:2px">lapsos &gt;${LAPSO_MS} ms</div></div></div></div><div style="padding:20px"><div style="background:${color}18;border:1px solid ${color}44;border-radius:var(--r);padding:12px 14px;font-size:13px;color:${color};margin-bottom:16px">${msg}</div><div class="sec-title">Contexto circadiano</div><div style="background:${circBand.bg};border-radius:var(--r);padding:10px 14px;margin-bottom:14px;font-size:13px;color:${circBand.color}"><strong>${circBand.name}</strong> · ${timeStr}<br><span style="font-size:12px">Referencia poblacional: ${circRef} ms</span></div><div class="sec-title">Tus métricas</div><div class="info-row"><span class="info-label">Tiempo de reacción promedio</span><div style="text-align:right"><div style="font-size:16px;font-weight:500;color:${rtCat.color}">${meanRT} ms</div><div style="font-size:11px;color:var(--ink3)">Ref. de laboratorio: ${circRef} ms · ${deviation>=0?'+':''}${deviation} ms</div></div></div>${deviation>60&&deviceType==='móvil'?`<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin:2px 0 12px;font-size:12px;color:#475569;line-height:1.55"><b>Ese "+${deviation} ms" no significa lo que parece.</b> La referencia sale de PVT hechos con un dispositivo dedicado, botón físico y pantalla de respuesta inmediata. Un test en el navegador de un teléfono agrega latencia de toque, de evento y de dibujado que la calibración descuenta solo en parte. Es normal que acá te cueste bajar de 350–400 ms aunque estés perfectamente alerta.<br><br>Lo interpretable es <b>tu serie contra vos mismo</b>: mismo teléfono, misma duración, mismo dedo, distintos días. La comparación contra la referencia poblacional es orientativa, nada más.</div>`:''}<div class="info-row"><span class="info-label">Variabilidad (DS)</span><div style="text-align:right"><div style="font-size:16px;font-weight:500;color:${sd>80?'#9a3412':sd>50?'#92400e':'#14532d'}">${sd} ms</div><div style="font-size:11px;color:var(--ink3)">${sd>80?'Alta — posible fatiga':sd>50?'Moderada':'Baja — consistente'}</div></div></div><div class="info-row"><span class="info-label">Lapsos (&gt; ${LAPSO_MS} ms)</span><div style="text-align:right"><div style="font-size:16px;font-weight:500;color:${lapses>lapseRef+1?'#9b1c1c':lapses>0?'#92400e':'#14532d'}">${lapses}</div><div style="font-size:11px;color:var(--ink3)">Esperado: ≤${lapseRef}</div></div></div><div style="font-size:11.5px;color:var(--ink3);line-height:1.55;padding:2px 0 10px"><b>Cómo se cuentan.</b> Un lapso es una respuesta de más de <b>${LAPSO_MS} ms</b> ${dur<=3?'(el corte del test de 3 minutos)':'(el corte clásico del PVT)'}, medida sobre la serie ya corregida por la latencia de tu pantalla. Las de más de 1000 ms se cuentan aparte y no entran en el promedio; las de menos de 100 ms son arranques falsos y tampoco.</div>${dur<=3?`<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:12px;color:#92400e;line-height:1.55"><b>Ojo con comparar este número.</b> En el test de 3 minutos el umbral de lapso es <b>355 ms</b>, no 500: el test es más corto y más rápido, salen menos respuestas lentas, y con 500 se contarían muchas menos fallas de las que hubo. Con 355 la sensibilidad iguala a la del test de 10 minutos (Basner, Mollicone y Dinges, <i>Acta Astronautica</i> 2011).<br><br>Por eso <b>los lapsos de un test de 3 minutos no se comparan con los de uno de 5 o 10</b>. Si vas a seguir tu evolución en el tiempo, conviene usar siempre <b>el de 5 minutos como base</b> y repetir esa misma duración.</div>`:''}<div class="info-row"><span class="info-label">Respuestas de más de 1 s</span><div style="text-align:right"><div style="font-size:16px;font-weight:500;color:${lapsosLargos>0?'#9b1c1c':'#14532d'}">${lapsosLargos}</div><div style="font-size:11px;color:var(--ink3)">${lapsosLargos>0?'quedan fuera del promedio':'ninguna'}</div></div></div><div class="info-row"><span class="info-label">Arranques falsos (&lt; 100 ms)</span><div style="text-align:right"><div style="font-size:16px;font-weight:500;color:${arranquesFalsos>2?'#9a3412':'#14532d'}">${arranquesFalsos}</div><div style="font-size:11px;color:var(--ink3)">${arranquesFalsos>2?'muchos: se adelantó al estímulo':'no entran en el promedio'}</div></div></div><div class="info-row"><span class="info-label">Reacciones</span><span class="info-val">${S.pvtRTs.length}</span></div>${DEVICE_OFFSET?`<div style="font-size:11px;color:var(--ink3);line-height:1.5;padding:8px 0 0">Se descontaron <b>${Math.abs(DEVICE_OFFSET)} ms</b> de latencia de tu pantalla, medidos en la calibración. El tiempo medio y los lapsos salen los dos de la serie corregida.</div>`:''}<div class="divider"></div><div class="sec-title">Distribución (ms)</div><div style="height:140px;position:relative;margin-bottom:6px"><canvas id="pvt-hist"></canvas></div><div style="display:flex;gap:10px;margin-top:16px"><button class="btn btn-s" onclick="showPVT()" style="flex:1">Repetir</button><button class="btn btn-g" onclick="dmVerRegistrosPvt()" style="flex:1">Ver mis registros</button></div></div>`;
   // Calibration offset note
   if(DEVICE_OFFSET !== 0 && cont){
     const calibDiv = document.createElement('div');
