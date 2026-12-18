@@ -192,7 +192,9 @@ r.ok(/dormetriaLogo\(\{ height:140, fill: fill/.test(app),
      'y usa el MISMO svg de la app, no una copia de los paths');
 // mod314 cambio el encabezado a tres columnas y el logo se centra
 // verticalmente en vez de ir a una altura fija.
-r.ok(/doc\.addImage\(_lg\.datos, 'PNG', mg, 10 - _h\/2/.test(app),
+// La franja verde va de 0 a 26 mm: el centro es 13, no 10. Estaba
+// en 10 y el logo quedaba alto.
+r.ok(/doc\.addImage\(_lg\.datos, 'PNG', mg, 13 - _h\/2/.test(app),
      'se dibuja a la izquierda del encabezado');
 r.ok(/img\.onerror = function\(\)\{ res\(null\); \}/.test(app),
      'y si falla, devuelve null en vez de colgarse');

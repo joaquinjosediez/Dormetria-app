@@ -24,7 +24,9 @@ const app = C.leerApp();
 
 // ── 1 · El encabezado, en tres columnas ──────────────────────────────
 r.seccion('1 · Logo, título y paciente no se pisan:');
-r.ok(/doc\.addImage\(_lg\.datos, 'PNG', mg, 10 - _h\/2/.test(app),
+// La franja verde va de 0 a 26 mm: el centro es 13, no 10. Estaba
+// en 10 y el logo quedaba alto.
+r.ok(/doc\.addImage\(_lg\.datos, 'PNG', mg, 13 - _h\/2/.test(app),
      'el logo va a la izquierda, centrado verticalmente');
 r.ok(/doc\.text\('Informe de sueño', W\/2, 11\.6, \{align:'center'\}\)/.test(app),
      'el título al centro');
@@ -70,9 +72,11 @@ r.seccion('3 · El promedio de acostarse no cae al mediodía:');
   // Ejecutado: dos noches a cada lado de la medianoche.
   const dibujar = new Function('window','dmFilaActograma','dmEsPeriodo',
     fn + '; return dmActogramaPdf;')({}, d => String(d), () => false);
-  const doc = { setDrawColor(){}, setLineWidth(){}, setFont(){}, setFontSize(){},
-    setTextColor(){}, setFillColor(){}, setLineDashPattern(){}, line(){}, rect(){},
-    text(){}, triangle(){}, circle(){} };
+  // El jsPDF de VERDAD. Un doble hecho a mano aprueba cualquier metodo
+  // que yo invente y se rompe con los que existen: esta misma prueba
+  // fallo al agregar getTextWidth, que jsPDF tiene desde siempre.
+  const { jsPDF } = require('jspdf');
+  const doc = new jsPDF({ orientation:'portrait', unit:'mm', format:'a4' });
   const res = dibujar(doc, [
     { diary_date:'2026-11-02', bedtime:'23:30', wake_time:'07:00', get_up_time:'07:20' },
     { diary_date:'2026-11-03', bedtime:'00:30', wake_time:'08:00', get_up_time:'08:20' }
@@ -151,5 +155,106 @@ r.ok(/No está descartado: no se evaluó/.test(app),
      'y que lo no medido no está descartado  · es la frase que evita el error caro');
 r.ok(/Orientación · qué mirar y en qué orden/.test(app),
      'el título dice lo que el bloque es');
+
+// ── 6 · Los tres pilares y las escalas, en una linea cada uno ─────
+//
+// "Poner una línea del actograma si está o no dentro de límites normales
+//  en relación a los tres pilares. Y un comentario de las escalas."
+//
+// Los cortes son los que YA usa la app. Si el informe dijera "dentro de
+// límites" sobre algo que la pantalla marca en ámbar, habría dos
+// verdades para el mismo paciente — que es como esta app llegó a tener
+// cuatro fórmulas de fragmentación.
+r.seccion('6 · Los tres pilares del actograma:');
+{
+  const i = app.indexOf('function dmOrientacionInforme(ctx){');
+  const j = app.indexOf('window.dmOrientacionInforme', i);
+  // Escalas de mentira, pero con la MISMA forma que las de verdad: la
+  // prueba ejercita el camino, no reimplementa los cortes clinicos.
+  const SCALES = [
+    { id:'isi',  name:'ISI',     interp:v=>({l:v>=15?'Insomnio moderado':'Subcl\u00ednico', c:v>=15?'#b91c1c':'#15803d'}) },
+    { id:'ess',  name:'Epworth', interp:v=>({l:v>=11?'Somnolencia excesiva':'Normal',       c:v>=11?'#b91c1c':'#15803d'}) },
+    { id:'phq9', name:'PHQ-9',   interp:v=>({l:v>=10?'Depresi\u00f3n moderada':'M\u00ednima', c:v>=10?'#b91c1c':'#15803d'}) }
+  ];
+  const dmEscalaAlterada = it => /#b91c1c/.test((it && it.c) || '');
+  const f = new Function('SCALES','dmEscalaAlterada',
+    app.slice(i, j) + '; return dmOrientacionInforme;')(SCALES, dmEscalaAlterada);
+
+  const malo = f({ met:{tst:330, eficiencia:76}, sen:{conciliacion:true},
+                   escalas:{isi:{valor:19}, ess:{valor:14}, phq9:{valor:4}},
+                   noches:20, sri:58, edad:40 });
+  const nom = malo.pilares.map(p => p.n);
+  r.ok(nom.length === 3, 'son tres  \u00b7 ' + nom.join(', '));
+  r.ok(nom.indexOf('Duracion')>=0 && nom.indexOf('Regularidad')>=0 && nom.indexOf('Continuidad')>=0,
+       'duraci\u00f3n, regularidad y continuidad');
+  r.ok(malo.pilares.every(p => p.ok === false),
+       'con 5h30, SRI 58 y 76 % de eficiencia, los tres dan FUERA');
+  r.ok(malo.pilares.every(p => p.ref),
+       '  y cada uno trae su referencia  \u00b7 "fuera" sin el corte no se puede discutir');
+
+  const bien = f({ met:{tst:450, eficiencia:91}, sen:{},
+                   escalas:{isi:{valor:4}, ess:{valor:5}, phq9:{valor:2}},
+                   noches:28, sri:86, edad:40 });
+  r.ok(bien.pilares.every(p => p.ok === true),
+       'con 7h30, SRI 86 y 91 %, los tres dan DENTRO');
+  r.ok(bien.pasos.length === 0, '  y no se inventa ning\u00fan paso');
+
+  // Mayores de 65: el techo de duracion baja.
+  const mayor = f({ met:{tst:500, eficiencia:88}, sen:{}, escalas:{}, noches:20, sri:80, edad:72 });
+  const joven = f({ met:{tst:500, eficiencia:88}, sen:{}, escalas:{}, noches:20, sri:80, edad:35 });
+  const dMayor = mayor.pilares.find(p => p.n==='Duracion');
+  const dJoven = joven.pilares.find(p => p.n==='Duracion');
+  r.ok(dMayor.ok === false && dJoven.ok === true,
+       '8h20 queda fuera a los 72 y dentro a los 35  \u00b7 el rango depende de la edad');
+
+  r.seccion('7 \u00b7 El comentario de las escalas:');
+  r.ok(malo.escalas.alteradas.length === 2,
+       'nombra las que dieron fuera  \u00b7 ' + malo.escalas.alteradas.join(' | '));
+  r.ok(/\(Insomnio moderado\)/.test(malo.escalas.alteradas.join(' ')),
+       '  con el puntaje Y la banda, no solo el n\u00famero');
+  r.ok(malo.escalas.normales === 1, '  y cuenta las que dieron bien  \u00b7 ' + malo.escalas.normales);
+  r.ok(bien.escalas.alteradas.length === 0 && bien.escalas.normales === 3,
+       'con todas normales no marca ninguna');
+  r.ok(/dmEscalaAlterada/.test(app.slice(i, j)),
+       'y usa dmEscalaAlterada, la MISMA pregunta que el resto de la app');
+}
+
+r.seccion('8 \u00b7 El d\u00eda libre es la NOCHE del viernes, no el s\u00e1bado:');
+{
+  // diary_date es la fecha de DESPERTAR. La noche del viernes al sabado
+  // se despierta el sabado, asi que getDay()===6 es esa noche. Y la del
+  // sabado al domingo, getDay()===0. La convencion ya era correcta;
+  // esto la deja clavada para que nadie la "arregle".
+  const i = app.indexOf('function dmActogramaPdf');
+  const fn = app.slice(i, app.indexOf('window.dmActogramaPdf', i));
+  r.ok(/d\.getDay\(\)===0 \|\| d\.getDay\(\)===6/.test(fn),
+       'se marcan los diary_date s\u00e1bado y domingo');
+  const esLibre = iso => { const d = new Date(iso+'T12:00:00');
+                           return d.getDay()===0 || d.getDay()===6; };
+  r.ok(esLibre('2026-11-21') === true,  'noche vie\u2192s\u00e1b (despierta s\u00e1bado): libre');
+  r.ok(esLibre('2026-11-22') === true,  'noche s\u00e1b\u2192dom (despierta domingo): libre');
+  r.ok(esLibre('2026-11-20') === false, 'noche jue\u2192vie: NO libre');
+  r.ok(esLibre('2026-11-23') === false, 'noche dom\u2192lun: NO libre');
+  r.ok(/e\.day_type==='free'/.test(fn),
+       'y lo que el paciente declar\u00f3 como d\u00eda libre gana sobre el calendario');
+
+  // La convenci\u00f3n tiene que estar DEFENDIDA en el c\u00f3digo y DICHA en el
+  // informe. Un colega que ve una fila rotulada "viernes" sombreada como
+  // fin de semana tiene raz\u00f3n en objetar, salvo que el papel explique
+  // que la fila se rotula por el d\u00eda en que EMPIEZA y se clasifica por el
+  // d\u00eda en que TERMINA.
+  r.ok(/Consensus\s+Sleep\s+Diary \(Carney y col\., Sleep 2012\)/.test(app),
+       'el informe cita el Consensus Sleep Diary para la fecha del diario');
+  r.ok(/se rotula con el d\u00eda en que EMPIEZA|se rotula con el día en que EMPIEZA/.test(app),
+       'y explica que la fila se rotula por el d\u00eda en que empieza');
+  r.ok(/terminan en una ma\u00f1ana libre|terminan en una mañana libre/.test(app),
+       '  y que se clasifica por la ma\u00f1ana en que termina');
+  r.ok(/el despertador recorta el final del sue\u00f1o|el despertador recorta el final del sueño/.test(app),
+       '  con el fundamento, no solo la regla');
+  r.ok(/prevalece su declaraci\u00f3n sobre el calendario|prevalece su declaración sobre el calendario/.test(app),
+       '  y que la declaraci\u00f3n del paciente gana');
+  r.ok(/\[Probable\] Clasificar por la manana/.test(fn),
+       'y el c\u00f3digo marca como [Probable] lo del MCTQ, que no pude verificar en el manual');
+}
 
 r.cerrar('Lo que no se midió no está descartado. Un informe que lo calla invita a suponer que sí.');

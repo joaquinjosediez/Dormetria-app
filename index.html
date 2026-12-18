@@ -32,7 +32,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer crossorigin="anonymous" onerror="window._chartFailed=true"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js" defer crossorigin="anonymous" onerror="console.warn('chartjs-adapter no cargó')"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3/dist/chartjs-plugin-annotation.min.js" defer crossorigin="anonymous"></script>
-<link rel="stylesheet" href="css/styles.css?v=mod315-2b39cf81">
+<link rel="stylesheet" href="css/styles.css?v=mod316-2b39cf81">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -1397,13 +1397,13 @@
 
 <!-- Modularización (paso 1): helpers de métricas de sueño en archivo aparte.
      Debe cargar ANTES del script principal para que sus funciones existan. -->
-<script src="js/dormetria-sleep-metrics.js?v=mod315-e49c20eb"></script>
-<script src="js/dormetria-motor-orientacion.js?v=mod315-b71206d1"></script>
-<script src="js/dormetria-summary-nuevo.js?v=mod315-e82cc1d4"></script>
-<script src="js/dormetria-render-resumen.js?v=mod315-6d21577d"></script>
-<script src="js/dormetria-tcci.js?v=mod315-a72b2624"></script>
-<script src="js/dormetria-tabla-orden.js?v=mod315-634bff20"></script>
-<script src="js/dormetria-motor-sugerencias.js?v=mod315-f660c354"></script>
+<script src="js/dormetria-sleep-metrics.js?v=mod316-e49c20eb"></script>
+<script src="js/dormetria-motor-orientacion.js?v=mod316-b71206d1"></script>
+<script src="js/dormetria-summary-nuevo.js?v=mod316-e82cc1d4"></script>
+<script src="js/dormetria-render-resumen.js?v=mod316-6d21577d"></script>
+<script src="js/dormetria-tcci.js?v=mod316-a72b2624"></script>
+<script src="js/dormetria-tabla-orden.js?v=mod316-634bff20"></script>
+<script src="js/dormetria-motor-sugerencias.js?v=mod316-f660c354"></script>
 <script>
 
 // Detect file:// protocol - CDN scripts won't load, show helpful message
@@ -1422,7 +1422,7 @@ if(window.location.protocol === 'file:'){
 
 // v20260520-final
 const SU='https://sojvsbwpqdwjuvezdhby.supabase.co';
-const APP_VERSION='mod315';
+const APP_VERSION='mod316';
 
 // ─── PWA: registro del service worker e instalación ───
 // ─── PUSH TERCIARIZADO (OneSignal) ────────────────────────────────────────
@@ -29335,8 +29335,34 @@ function dmActogramaPdf(doc, noches, x, y, w, altoFila){
 
   var alto = noches.length * altoFila;
 
-  // Filas de fin de semana o día libre: fondo distinto, como en la app.
-  // Es lo que deja ver de un vistazo el jet lag social.
+  // ── LA CONVENCION, QUE TIENE QUE SER DEFENDIBLE ─────────────
+  //
+  // [Seguro] `diary_date` es la fecha de la MANANA. Es la del Consensus
+  // Sleep Diary (Carney y col., Sleep 2012), cuyo formulario matutino
+  // dice literalmente "write the date of the morning you are filling out
+  // the diary". Dormetria usa esa misma fecha, asi que la noche del
+  // viernes al sabado tiene diary_date = sabado.
+  //
+  // [Seguro] Entonces getDay()===6 (sabado) es la NOCHE DEL VIERNES, y
+  // getDay()===0 (domingo) es la del sabado. Son las dos noches libres
+  // de una semana laboral de lunes a viernes. No es una eleccion: sale
+  // de la fecha de la manana.
+  //
+  // [Probable] Clasificar por la manana —y no por la noche— es ademas lo
+  // que pide la logica del MCTQ: lo que define un dia libre es que NO
+  // haya despertador, y el despertador corta el FINAL del sueno. La
+  // noche que importa es la que termina en una manana libre. No pude
+  // verificar la redaccion exacta del manual del MCTQ, asi que esto va
+  // como fundamento y no como cita.
+  //
+  // La fila se ROTULA con el dia en que empieza (dmFilaActograma) y se
+  // CLASIFICA por el dia en que termina. Son dos dias distintos para la
+  // misma fila, y por eso la leyenda del informe lo dice con todas las
+  // letras: sin eso, un colega ve una fila "viernes" sombreada como fin
+  // de semana y tiene razon en objetar.
+  //
+  // Y por encima de todo: si el paciente declaro `day_type` = 'free',
+  // eso gana. El calendario es el respaldo para cuando no declaro nada.
   noches.forEach(function(e,i){
     var d = new Date(String(e.diary_date)+'T12:00:00');
     var libre = (e.day_type==='free') || d.getDay()===0 || d.getDay()===6;
@@ -29371,15 +29397,33 @@ function dmActogramaPdf(doc, noches, x, y, w, altoFila){
     return Math.round(ang/(2*Math.PI)*1440) % 1440;
   };
   var mBed = medioCircular('bedtime');
-  var mUp  = medioCircular('get_up_time') != null ? medioCircular('get_up_time') : medioCircular('wake_time');
+  // Se calcula UNA vez y se guarda. Llamarlo dos veces en la misma
+  // expresion recorre las noches dos veces para contestar lo mismo, y
+  // deja la puerta abierta a que una version diga una cosa y la otra,
+  // otra. Ademas: si no hay get_up_time se usa wake_time, pero eso
+  // cambia lo que la linea SIGNIFICA, asi que se devuelve cual se uso.
+  var _mUpGet = medioCircular('get_up_time');
+  var _usoLevantarse = (_mUpGet != null);
+  var mUp = _usoLevantarse ? _mUpGet : medioCircular('wake_time');
   var txtH = function(t){ var hh=Math.floor(t/60), mm=t%60;
     return (hh<10?'0':'')+hh+':'+(mm<10?'0':'')+mm; };
-  [[mBed,'#1a4a3a'],[mUp,'#C8A96E']].forEach(function(par){
+  // Con la hora ESCRITA sobre cada linea. Dos punteadas de colores
+  // parecidos sobre un dibujo con seis colores no se distinguen, y una
+  // referencia que obliga a buscar cual es cual no sirve.
+  [[mBed,[26,74,58],'acostarse'],[mUp,[200,169,110],'levantarse']].forEach(function(par){
     if(par[0]==null) return;
     var xx = px(dm(par[0]));
-    doc.setDrawColor(par[1]); doc.setLineWidth(0.5); doc.setLineDashPattern([1,1],0);
+    doc.setDrawColor(par[1][0],par[1][1],par[1][2]);
+    doc.setLineWidth(0.6); doc.setLineDashPattern([1.2,1],0);
     doc.line(xx, y, xx, y+alto);
     doc.setLineDashPattern([],0);
+    var et = txtH(par[0]);
+    doc.setFont('helvetica','bold'); doc.setFontSize(5.4);
+    doc.setFillColor(255,255,255);
+    var aw = doc.getTextWidth(et) + 1.4;
+    doc.rect(xx-aw/2, y+alto+0.4, aw, 2.4, 'F');
+    doc.setTextColor(par[1][0],par[1][1],par[1][2]);
+    doc.text(et, xx, y+alto+2.2, {align:'center'});
   });
 
   // ── Cada noche ────────────────────────────────────────────────────
@@ -29455,7 +29499,8 @@ function dmActogramaPdf(doc, noches, x, y, w, altoFila){
   doc.setDrawColor(203,213,225); doc.setLineWidth(0.2);
   doc.rect(x, y, w, alto);
 
-  return { mBed: mBed!=null?txtH(mBed):null, mUp: mUp!=null?txtH(mUp):null };
+  return { mBed: mBed!=null?txtH(mBed):null, mUp: mUp!=null?txtH(mUp):null,
+           usoLevantarse: _usoLevantarse };
 }
 window.dmActogramaPdf = dmActogramaPdf;
 
@@ -29535,11 +29580,62 @@ function dmOrientacionInforme(ctx){
     pasos.push('Extender el registro a 14 noches: con ' + n + ' la variabilidad entre semana y fin de semana se estima mal.');
   }
 
+  // ── Los tres pilares, en una linea ───────────────────────
+  //
+  // Duracion, regularidad y continuidad. Son los tres que el actograma
+  // puede sostener: la CALIDAD percibida no esta aca porque no se ve en
+  // un actograma, se declara.
+  //
+  // Los cortes son los que ya usa la app, no otros: si el informe dijera
+  // "dentro de limites" sobre algo que la pantalla marca en ambar,
+  // tendriamos dos verdades para el mismo paciente.
+  var pilares = [];
+  var _edad = ctx.edad;
+  // Duracion: 7-9 h en adulto (AASM/SRS 2015). En mayores de 65, 7-8.
+  if(met.tst != null){
+    var _min = 420, _max = (_edad != null && _edad >= 65) ? 480 : 540;
+    var _h = Math.floor(met.tst/60) + ' h ' + Math.round(met.tst%60) + ' min';
+    pilares.push({ n:'Duracion', v:_h,
+                   ok:(met.tst >= _min && met.tst <= _max),
+                   ref:(_min/60)+'-'+(_max/60)+' h' });
+  }
+  // Regularidad: SRI. Phillips 2017 / Windred 2024.
+  if(ctx.sri != null){
+    pilares.push({ n:'Regularidad', v:'SRI '+Math.round(ctx.sri),
+                   ok:(ctx.sri >= 70), ref:'>=70' });
+  }
+  // Continuidad: eficiencia de sueno.
+  if(met.eficiencia != null){
+    pilares.push({ n:'Continuidad', v:Math.round(met.eficiencia)+'% de eficiencia',
+                   ok:(met.eficiencia >= 85), ref:'>=85%' });
+  }
+
+  // ── Las escalas, en una linea ────────────────────────
+  //
+  // Se dice si dieron todas dentro de lo esperable o cuales no, usando
+  // la MISMA pregunta que el resto de la app (dmEscalaAlterada sobre la
+  // interpretacion de la escala), no un corte aparte.
+  var escAlt = [], escOk = 0;
+  try{
+    Object.keys(esc).forEach(function(id){
+      var sc = (typeof SCALES !== 'undefined') ? SCALES.find(function(x){ return x.id===id; }) : null;
+      if(!sc || typeof sc.interp !== 'function') return;
+      var it = sc.interp(Number(esc[id].valor));
+      var alterada = (typeof dmEscalaAlterada === 'function') ? dmEscalaAlterada(it) : false;
+      if(alterada) escAlt.push((sc.name||id) + ' ' + esc[id].valor +
+                               (it && it.l ? ' (' + it.l + ')' : ''));
+      else escOk++;
+    });
+  }catch(_){}
+
   return {
     hallazgos: d,
     pasos: pasos,
     falta: falta,
-    hayAlgo: (d.length + pasos.length) > 0
+    pilares: pilares,
+    escalas: { alteradas: escAlt, normales: escOk,
+               total: escAlt.length + escOk },
+    hayAlgo: (d.length + pasos.length + pilares.length) > 0
   };
 }
 window.dmOrientacionInforme = dmOrientacionInforme;
@@ -29659,7 +29755,9 @@ async function exportInformeParaProfesional(modo){
       const _lg = await dmLogoPdf('#ffffff');
       if(_lg && _lg.datos){
         const _h = 6.4, _w = _h * (_lg.w / _lg.h);
-        doc.addImage(_lg.datos, 'PNG', mg, 10 - _h/2, _w, _h);
+        // La franja verde va de 0 a 26 mm, asi que su centro es 13.
+        // Estaba en 10 y el logo quedaba un poco alto.
+        doc.addImage(_lg.datos, 'PNG', mg, 13 - _h/2, _w, _h);
       }
     }catch(_lgErr){ console.warn('[informe] logo:', (_lgErr&&_lgErr.message)||_lgErr); }
     doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.setTextColor(255,255,255);
@@ -29868,13 +29966,23 @@ async function exportInformeParaProfesional(modo){
         if(_prom && (_prom.mBed || _prom.mUp)){
           doc.setFont('helvetica','normal'); doc.setFontSize(7.2); doc.setTextColor(90,100,110);
           doc.text('Líneas punteadas: hora promedio de acostarse ('+(_prom.mBed||'—')+
-                   ') y de levantarse ('+(_prom.mUp||'—')+'). '+
-                   'Promediadas como ángulos horarios, no como números: el promedio de 23:30 y 00:30 es 00:00, no el mediodía. '+
-                   'Filas con fondo gris: fin de semana o día libre.', mg, y);
-          y += 4;
-          doc.text(doc.splitTextToSize('', W-mg*2), mg, y);
+                   ', verde) y de '+(_prom.usoLevantarse?'levantarse':'despertar')+
+                   ' ('+(_prom.mUp||'—')+', dorada). '+
+                   'Promediadas como ángulos horarios, no como números: el promedio de 23:30 y 00:30 es 00:00, no el mediodía.', mg, y);
+          y += 3.4;
         }
-        y += 4;
+        // La convención, dicha en el informe. Es lo que un colega va a
+        // repreguntar, y la respuesta tiene que estar en el papel.
+        doc.setFont('helvetica','normal'); doc.setFontSize(7);
+        doc.setTextColor(110,120,130);
+        const _tc = doc.splitTextToSize(
+          'Convención: cada fila es una noche de mediodía a mediodía y se rotula con el día en que EMPIEZA. '+
+          'Las fechas del diario son las de la mañana siguiente, como en el Consensus Sleep Diary (Carney y col., Sleep 2012). '+
+          'El fondo gris marca las noches que terminan en una mañana libre —la del viernes y la del sábado en una semana de lunes a viernes— '+
+          'porque lo que define un día libre es la ausencia de despertador, y el despertador recorta el final del sueño. '+
+          'Si el paciente declaró el día como libre, prevalece su declaración sobre el calendario.', W-mg*2);
+        doc.text(_tc, mg, y);
+        y += _tc.length*2.9 + 3;
       }
     }catch(_actErr){
       console.warn('[informe] actograma:', (_actErr&&_actErr.message)||_actErr);
@@ -29903,13 +30011,50 @@ async function exportInformeParaProfesional(modo){
       try{ const _r = computeSleepRegularity(d30); if(_r && _r.sri != null) _sri = _r.sri; }catch(_){}
       const _sen = (typeof dmSenalesDelDiario==='function') ? dmSenalesDelDiario(d30) : {};
       const _o = dmOrientacionInforme({ met:met, sen:_sen, escalas:_escMap, pvt:_pvt,
-                                        noches:d30.length, sri:_sri });
+                                        noches:d30.length, sri:_sri, edad:edad });
       if(_o && _o.hayAlgo){
         salto(30);
         H2('Orientación · qué mirar y en qué orden');
         doc.setFillColor(240,253,250); doc.setDrawColor(126,200,164); doc.setLineWidth(0.3);
         const _y0 = y - 4;
         let _yy = y + 1;
+        doc.setFont('helvetica','normal'); doc.setFontSize(7.8); doc.setTextColor(55,65,81);
+        // ── Los tres pilares, primero y en una linea ───────────────
+        if(_o.pilares.length){
+          doc.setFont('helvetica','bold'); doc.setFontSize(7.8); doc.setTextColor(26,74,58);
+          doc.text('Actograma:', mg+4, _yy);
+          let _px2 = mg + 4 + doc.getTextWidth('Actograma:') + 2;
+          doc.setFont('helvetica','normal');
+          _o.pilares.forEach(function(p, k){
+            const _t = p.n + ' ' + p.v + ' ' + (p.ok ? '(dentro)' : '(fuera, ref ' + p.ref + ')');
+            const _an = doc.getTextWidth(_t + (k < _o.pilares.length-1 ? ' · ' : ''));
+            if(_px2 + _an > W - mg - 4){ _yy += 3.4; _px2 = mg + 6; }
+            doc.setTextColor.apply(doc, p.ok ? [21,128,61] : [153,27,27]);
+            doc.text(_t, _px2, _yy);
+            _px2 += doc.getTextWidth(_t);
+            if(k < _o.pilares.length-1){
+              doc.setTextColor(150,158,166); doc.text(' · ', _px2, _yy);
+              _px2 += doc.getTextWidth(' · ');
+            }
+          });
+          _yy += 4.4;
+          doc.setTextColor(55,65,81);
+        }
+        // ── Las escalas, en otra linea ─────────────────────────────
+        if(_o.escalas.total){
+          doc.setFont('helvetica','bold'); doc.setFontSize(7.8);
+          doc.setTextColor.apply(doc, _o.escalas.alteradas.length ? [153,27,27] : [21,128,61]);
+          const _enc = 'Escalas: ';
+          doc.text(_enc, mg+4, _yy);
+          doc.setFont('helvetica','normal'); doc.setTextColor(55,65,81);
+          const _te = _o.escalas.alteradas.length
+            ? ('fuera de rango ' + _o.escalas.alteradas.join('; ') + '. ' +
+               (_o.escalas.normales ? 'Las otras ' + _o.escalas.normales + ', dentro de lo esperable.' : ''))
+            : ('las ' + _o.escalas.normales + ' respondidas dieron dentro de lo esperable.');
+          const _le = doc.splitTextToSize(_te, W - mg*2 - 8 - doc.getTextWidth(_enc));
+          doc.text(_le, mg + 4 + doc.getTextWidth(_enc), _yy);
+          _yy += Math.max(1, _le.length)*3.3 + 2;
+        }
         doc.setFont('helvetica','normal'); doc.setFontSize(7.8); doc.setTextColor(55,65,81);
         if(_o.hallazgos.length){
           const _t1 = doc.splitTextToSize('En el registro: ' + _o.hallazgos.join('; ') + '.', W-mg*2-8);
