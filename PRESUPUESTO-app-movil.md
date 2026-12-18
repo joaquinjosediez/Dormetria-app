@@ -31,6 +31,79 @@ es de adopción, no de capacidad.
 
 ---
 
+## "Hay que cambiarle el formato para los stores"
+
+Eso es cierto, y la frase sobre el empaquetado es **cierta para una de
+las tres formas de hacerlo y falsa para la que te conviene**. Vale la
+pena separarlas, porque ahí está toda la diferencia de precio.
+
+### Las tres formas, y cuál es cuál
+
+| | Qué es | ¿Funciones nativas? | ¿Reusa tu código? |
+|---|---|---|---|
+| **A · WebView pelado** | Una app que abre `app.dormetria.com` adentro de una ventana | **No** | Sí |
+| **B · Capacitor** | Tu `index.html` corre **adentro** del teléfono, no desde la web, con puentes a las APIs nativas | **Sí** | Sí, entero |
+| **C · Reescritura nativa** | React Native o Flutter: la interfaz se hace de nuevo | Sí | **No. Cero.** |
+
+**[Seguro] Lo que leíste aplica a la opción A**, que es la que hay que
+descartar: no accede a nada nativo y además Apple la rechaza por la
+guía 4.2, que apunta justamente a las apps que son "un sitio web
+reempaquetado".
+
+**[Seguro] La opción B no tiene esa limitación.** Capacitor no abre una
+página web: copia tus archivos adentro del paquete y los corre desde el
+teléfono, con plugins que exponen las APIs del sistema. **Incluso
+HealthKit y Health Connect**, que es justo lo que te importa: hay
+plugins publicados para los dos (el de Capawesome pide Capacitor 8 y es
+de suscripción; `Cap-go/capacitor-health` es abierto). Push,
+biometría, archivos y notificaciones programadas también.
+
+### La pregunta que hay que hacerle al desarrollador
+
+> **¿La propuesta es Capacitor o una reescritura en React Native o
+> Flutter?**
+
+De la respuesta depende todo lo demás:
+
+- **Si es Capacitor**, USD 3.850 por empaquetar algo que ya existe es
+  mucho, y hay margen para negociar.
+- **Si es una reescritura**, el precio se entiende —son 16.000 líneas de
+  interfaz hechas de nuevo— pero entonces **el problema no es el
+  presupuesto: es lo que viene después**.
+
+### El costo que no está en la propuesta
+
+`index.html` cambió en **30 de las últimas 30 versiones**. Vos publicás
+cambios casi todas las semanas, muchos salidos de un reporte de un
+paciente ese mismo día.
+
+Con una reescritura nativa pasás a tener **dos aplicaciones**. Cada
+corrección hay que hacerla dos veces, por dos personas distintas, para
+siempre. La web se arregla hoy; la nativa, cuando el proveedor tenga
+agenda y cobrando. En seis meses las dos dicen cosas distintas sobre el
+mismo paciente — y en una app clínica eso no es una molestia de
+mantenimiento.
+
+**Ese costo recurrente es mayor que los USD 3.850 y no figura en
+ninguna de las tres opciones.** Yo lo pondría sobre la mesa antes que el
+precio.
+
+### Lo que sí hay que presupuestar igual
+
+Aun con Capacitor, estas tres cosas son trabajo real y no las puedo
+hacer yo:
+
+1. **Firmar y subir** a las dos tiendas, con las iteraciones de revisión.
+2. **HealthKit** no se aprueba solo por integrarlo: la guía 5.1.3 pide
+   una función de salud visible que lo justifique, los textos de permiso
+   bien escritos y que la ficha de la tienda y la etiqueta de privacidad
+   digan qué datos se leen. Dormetria cumple el fondo —es una app de
+   sueño de verdad— pero el trámite lleva iteraciones.
+3. **Health Connect** exige además la *Health apps declaration*
+   aprobada en Google Play Console y una política de privacidad pública.
+
+Eso es lo que yo pagaría. No el empaquetado.
+
 ## Lo que sí necesita código nativo de verdad
 
 **Uno solo: HealthKit y Health Connect** — la Opción 2. Leer el sueño del
