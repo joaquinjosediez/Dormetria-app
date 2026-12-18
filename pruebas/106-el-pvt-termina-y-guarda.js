@@ -108,6 +108,7 @@ r.seccion('2 · pvtFinish corre de punta a punta sin lanzar:');
       dmPisoDispositivo: () => 260,
       escHtml: x => String(x),
       _dmLogError(){},
+      dmPvtTraza(){},
       APP_VERSION: 'modPRUEBA',
       getDeviceOffset: () => -20,
       getCircRef: () => 270, getLapRef: () => 2,

@@ -18085,7 +18085,14 @@ function dmPvtTraza(paso, datos){
 window.dmPvtTraza = dmPvtTraza;
 
 async function pvtFinish(){
-  dmPvtTraza('1-entra', { reentrante: !!S.pvtFinishing, rts: (S.pvtRTs||[]).length,
+  // Alias local y a prueba de ausencia. dmPvtTraza es una declaracion
+  // hoisteada del mismo bloque, asi que SIEMPRE esta... salvo que el
+  // bloque <script> se parta, que en este archivo ya paso. Si la traza
+  // faltara, pvtFinish lanzaria en su primera linea y el diagnostico
+  // seria la causa de la falla. Mismo criterio que el argumento de la
+  // traza del paso 3.
+  const _tz = (typeof dmPvtTraza === 'function') ? dmPvtTraza : function(){};
+  _tz('1-entra', { reentrante: !!S.pvtFinishing, rts: (S.pvtRTs||[]).length,
                           dur: S.pvtDuration, hayUser: !!(S.user && S.user.email) });
   if(S.pvtFinishing){ console.warn('[PVT] pvtFinish reentrante, se ignora'); return; }
   S.pvtFinishing=true;
@@ -18098,7 +18105,7 @@ async function pvtFinish(){
   pvtStop();
   S.pvtFinishing=true;
   pvtRemoveListeners();
-  if(!S.pvtRTs.length){dmPvtTraza('2-sin-reacciones',{});S.pvtFinishing=false;pvtSetMsg('Sin reacciones','');return;}
+  if(!S.pvtRTs.length){_tz('2-sin-reacciones',{});S.pvtFinishing=false;pvtSetMsg('Sin reacciones','');return;}
   // ── ESTO VA ANTES DEL try, Y ES EL BUG DE "ME MANDA A INICIO" ─────
   //
   // En mod310 lo declare DENTRO del try y el catch lo lee. Un `let` de un
@@ -18191,7 +18198,7 @@ async function pvtFinish(){
   try{
     let _piso = null;
     try{ if(typeof dmPisoDispositivo==='function') _piso = dmPisoDispositivo(); }catch(_){}
-    dmPvtTraza('3-calculado', { dur:dur, meanRT:meanRT, lapses:lapses, sd:sd,
+    _tz('3-calculado', { dur:dur, meanRT:meanRT, lapses:lapses, sd:sd,
                                 nSerie:serie.length, piso:_piso,
                                 offset:DEVICE_OFFSET, umbral:LAPSO_MS,
                                 entraAlGuardado:(dur>=3 && !!S.user) });
@@ -18212,9 +18219,9 @@ async function pvtFinish(){
     try{
       console.log('Saving PVT: user='+S.user.email+' dur='+dur+' rt='+meanRT);
       const _postPvt=async(body)=>fetch(SU+'/rest/v1/pvt_tests',{method:'POST',headers:{'apikey':SK,'Authorization':await db._getAuthHeader(),'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify(body)});
-      dmPvtTraza('4-antes-del-post', { email:S.user.email });
+      _tz('4-antes-del-post', { email:S.user.email });
       let pvtResp=await _postPvt(Object.assign({},eBase,eExtra));
-      dmPvtTraza('5-post', { status:pvtResp.status, ok:pvtResp.ok });
+      _tz('5-post', { status:pvtResp.status, ok:pvtResp.ok });
       if(pvtResp.status===400||pvtResp.status===404){
         const ed0=await pvtResp.clone().json().catch(()=>({}));
         console.warn('PVT: reintento sin columnas nuevas —',ed0.message||pvtResp.status);
@@ -18241,7 +18248,7 @@ async function pvtFinish(){
           _vuelta = await db.get('pvt_tests?patient_email=eq.'+
             encodeURIComponent(S.user.email)+'&order=created_at.desc&limit=1&select=id,mean_rt');
         }catch(_rl){ console.warn('[PVT] no se pudo releer:', (_rl&&_rl.message)||_rl); }
-        dmPvtTraza('6-relectura', { filas: _vuelta ? _vuelta.length : null });
+        _tz('6-relectura', { filas: _vuelta ? _vuelta.length : null });
         if(_vuelta && _vuelta.length){
           _guardado = true;
           console.log('PVT saved OK');
@@ -18324,13 +18331,13 @@ async function pvtFinish(){
       : '<b>Este test no se guard\u00f3.</b> Puede ser que no haya sesi\u00f3n iniciada o que la duraci\u00f3n sea menor a 3 minutos.';
     cont.insertBefore(_av, cont.firstChild.nextSibling);
   }
-  dmPvtTraza('7-render-ok', { guardado:_guardado, hayCont: !!cont });
+  _tz('7-render-ok', { guardado:_guardado, hayCont: !!cont });
   showScreen('pvt-result');
   setTimeout(()=>{killChart('pvth');const ctx=document.getElementById('pvt-hist');if(!ctx)return;const buckets=new Array(10).fill(0);valid.forEach(r=>{buckets[Math.min(9,Math.floor(r/100))]++;});S.charts.pvth=new Chart(ctx,{type:'bar',data:{labels:['<100','100','200','300','400','500','600','700','800','900+'],datasets:[{data:buckets,backgroundColor:buckets.map((_,i)=>i<5?'#1a4a3a99':'#9b1c1c99'),borderRadius:3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:9}},grid:{display:false}},y:{beginAtZero:true,ticks:{font:{size:10},stepSize:1},grid:{color:'rgba(0,0,0,0.04)'}}}}});},150);
   }catch(err){
     // Si algo en el procesamiento/render falla, mostrar al menos un mensaje útil
     console.error('[PVT] pvtFinish error:', err);
-    dmPvtTraza('X-error', { msg:(err&&err.message)||String(err),
+    _tz('X-error', { msg:(err&&err.message)||String(err),
                             stack:((err&&err.stack)||'').slice(0,400),
                             guardado: (typeof _guardado!=='undefined') ? _guardado : 'n/d' });
     // Al buffer local, explicitamente. No alcanza con console.error: el
