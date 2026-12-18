@@ -32,7 +32,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer crossorigin="anonymous" onerror="window._chartFailed=true"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js" defer crossorigin="anonymous" onerror="console.warn('chartjs-adapter no cargó')"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3/dist/chartjs-plugin-annotation.min.js" defer crossorigin="anonymous"></script>
-<link rel="stylesheet" href="css/styles.css?v=stg309-2b39cf81">
+<link rel="stylesheet" href="css/styles.css?v=stg310-2b39cf81">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -1393,13 +1393,13 @@
 
 <!-- Modularización (paso 1): helpers de métricas de sueño en archivo aparte.
      Debe cargar ANTES del script principal para que sus funciones existan. -->
-<script src="js/dormetria-sleep-metrics.js?v=stg309-e49c20eb"></script>
-<script src="js/dormetria-motor-orientacion.js?v=stg309-b71206d1"></script>
-<script src="js/dormetria-summary-nuevo.js?v=stg309-e82cc1d4"></script>
-<script src="js/dormetria-render-resumen.js?v=stg309-6d21577d"></script>
-<script src="js/dormetria-tcci.js?v=stg309-a72b2624"></script>
-<script src="js/dormetria-tabla-orden.js?v=stg309-634bff20"></script>
-<script src="js/dormetria-motor-sugerencias.js?v=stg309-f660c354"></script>
+<script src="js/dormetria-sleep-metrics.js?v=stg310-e49c20eb"></script>
+<script src="js/dormetria-motor-orientacion.js?v=stg310-b71206d1"></script>
+<script src="js/dormetria-summary-nuevo.js?v=stg310-e82cc1d4"></script>
+<script src="js/dormetria-render-resumen.js?v=stg310-6d21577d"></script>
+<script src="js/dormetria-tcci.js?v=stg310-a72b2624"></script>
+<script src="js/dormetria-tabla-orden.js?v=stg310-634bff20"></script>
+<script src="js/dormetria-motor-sugerencias.js?v=stg310-f660c354"></script>
 <script>
 
 // Detect file:// protocol - CDN scripts won't load, show helpful message
@@ -1418,7 +1418,7 @@ if(window.location.protocol === 'file:'){
 
 // v20260520-final
 const SU='https://sojvsbwpqdwjuvezdhby.supabase.co';
-const APP_VERSION='stg309';
+const APP_VERSION='stg310';
 
 // BANNER DE STAGING. Esta copia apunta al MISMO proyecto de Supabase
 // que produccion: lo que se guarde aca toca datos de pacientes reales.
@@ -17916,9 +17916,17 @@ function showPVTReminderBanner(targetMins){
 
 
 async function pvtFinish(){
-  if(S.pvtFinishing){return;} S.pvtFinishing=true;
+  if(S.pvtFinishing){ console.warn('[PVT] pvtFinish reentrante, se ignora'); return; }
+  S.pvtFinishing=true;
   S.pvtState='done';
-  pvtStop();pvtRemoveListeners();
+  // OJO CON EL ORDEN. pvtStop() pone pvtFinishing en false, asi que
+  // llamarlo DESPUES de levantar el guardia lo desarmaba en la linea
+  // siguiente: el guardia no guardaba nada y pvtFinish podia correr dos
+  // veces (la red de seguridad del contador y el camino normal). Se
+  // vuelve a levantar despues de parar los timers.
+  pvtStop();
+  S.pvtFinishing=true;
+  pvtRemoveListeners();
   if(!S.pvtRTs.length){S.pvtFinishing=false;pvtSetMsg('Sin reacciones','');return;}
   try{
   const now=new Date();const testHour=now.getHours();const dur=S.pvtDuration||5;const priorSleep=S.pvtPriorSleep||null;
@@ -17970,6 +17978,12 @@ async function pvtFinish(){
   // midiera lo mismo que uno de diez.
   const isMob=window.matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
   const deviceType=isMob?'móvil':'web';
+  // Qué pasó realmente con el guardado. El catch de abajo decía "El
+  // registro se guardó" pase lo que pase: si el render fallaba antes o
+  // el POST había sido rechazado, la persona leía que quedó guardado y
+  // no quedó. Es el mismo defecto que ya se corrigió tres veces en esta
+  // app, vivo en el camino del PVT.
+  let _guardado = null;   // null = no se intentó · true = releído · false = falló
   if(dur>=3&&S.user){
     console.log('Simple PVT save: rt='+meanRT+' lapses='+lapses+' dur='+S.pvtDuration);
   // Se guardan la duración y el umbral usado: sin eso, un registro viejo no
@@ -17993,7 +18007,7 @@ async function pvtFinish(){
         pvtResp=await _postPvt(eBase);
         if(pvtResp.ok||pvtResp.status===201) console.warn('PVT guardado SIN duracion ni umbral: falta correr SQL-pvt-lapsos.md');
       }
-      if(!pvtResp.ok&&pvtResp.status!==201){const ed=await pvtResp.json().catch(()=>({}));console.error('PVT save FAILED:',pvtResp.status,JSON.stringify(ed));toast('El test NO quedó registrado ('+pvtResp.status+')'+(ed.message?' — '+ed.message:''));}
+      if(!pvtResp.ok&&pvtResp.status!==201){const ed=await pvtResp.json().catch(()=>({}));_guardado=false;console.error('PVT save FAILED:',pvtResp.status,JSON.stringify(ed));toast('El test NO quedó registrado ('+pvtResp.status+')'+(ed.message?' — '+ed.message:''));}
       else{
         // ── Un INSERT aceptado no prueba que el dato se pueda leer ───
         //
@@ -18014,9 +18028,11 @@ async function pvtFinish(){
             encodeURIComponent(S.user.email)+'&order=created_at.desc&limit=1&select=id,mean_rt');
         }catch(_rl){ console.warn('[PVT] no se pudo releer:', (_rl&&_rl.message)||_rl); }
         if(_vuelta && _vuelta.length){
+          _guardado = true;
           console.log('PVT saved OK');
           showSuccessBanner('Test guardado ✓ — TR: '+meanRT+'ms');
         } else if(_vuelta){
+          _guardado = false;
           console.error('[PVT] el INSERT fue aceptado y la fila no se puede leer: '+
                         'la política de SELECT de pvt_tests no cubre al paciente');
           toast('El test se envió pero no aparece en tus registros. Está reportado.');
@@ -18027,6 +18043,7 @@ async function pvtFinish(){
         }
       }
     }catch(e1){
+      _guardado = false;
       console.error('PVT fetch error:',e1.message);
       toast('El resultado NO se guardó: '+(e1.message||'error de conexión'));
     }
@@ -18054,6 +18071,20 @@ async function pvtFinish(){
     calibDiv.textContent = '✓ Corrección de dispositivo: ' + sign + DEVICE_OFFSET + ' ms';
     cont.insertBefore(calibDiv, cont.lastElementChild);
   };
+  // Si no se guardo, la pantalla de resultado lo dice ARRIBA DE TODO.
+  // Mostrar el resultado completo sin mencionarlo es lo que hizo que
+  // meses de tests perdidos pasaran por "no les interesa el test".
+  if(_guardado !== true && cont){
+    const _av = document.createElement('div');
+    _av.style.cssText = 'background:'+(_guardado===false?'#fef2f2':'#fffbeb')+
+      ';border:1px solid '+(_guardado===false?'#fecaca':'#fde68a')+
+      ';border-radius:10px;padding:11px 14px;margin:14px 20px 0;font-size:12.5px;line-height:1.5;color:'+
+      (_guardado===false?'#991b1b':'#92400e');
+    _av.innerHTML = (_guardado === false)
+      ? '<b>Este test no qued\u00f3 registrado.</b> El resultado de abajo es v\u00e1lido, pero no vas a encontrarlo despu\u00e9s en tus registros.'
+      : '<b>Este test no se guard\u00f3.</b> Puede ser que no haya sesi\u00f3n iniciada o que la duraci\u00f3n sea menor a 3 minutos.';
+    cont.insertBefore(_av, cont.firstChild.nextSibling);
+  }
   showScreen('pvt-result');
   setTimeout(()=>{killChart('pvth');const ctx=document.getElementById('pvt-hist');if(!ctx)return;const buckets=new Array(10).fill(0);valid.forEach(r=>{buckets[Math.min(9,Math.floor(r/100))]++;});S.charts.pvth=new Chart(ctx,{type:'bar',data:{labels:['<100','100','200','300','400','500','600','700','800','900+'],datasets:[{data:buckets,backgroundColor:buckets.map((_,i)=>i<5?'#1a4a3a99':'#9b1c1c99'),borderRadius:3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:9}},grid:{display:false}},y:{beginAtZero:true,ticks:{font:{size:10},stepSize:1},grid:{color:'rgba(0,0,0,0.04)'}}}}});},150);
   }catch(err){
@@ -18063,7 +18094,18 @@ async function pvtFinish(){
       const minRT = S.pvtRTs && S.pvtRTs.length ? Math.round(S.pvtRTs.filter(r=>r<=1000).reduce((a,b)=>a+b,0)/Math.max(1,S.pvtRTs.filter(r=>r<=1000).length)) : null;
       const cont2=document.getElementById('pvt-result-content');
       if(cont2 && minRT!==null){
-        cont2.innerHTML='<div style="padding:30px 20px;text-align:center"><div style="font-size:44px;margin-bottom:10px">✓</div><div style="font-size:18px;font-weight:500;color:var(--label);margin-bottom:6px">Test completado</div><div style="font-size:14px;color:var(--label-2);margin-bottom:18px">'+S.pvtRTs.length+' reacciones · TR promedio: '+minRT+' ms</div><div style="font-size:12px;color:var(--label-3);margin-bottom:20px">El registro se guardó. Hubo un problema mostrando el detalle visual; lo vamos a corregir.</div><button class="btn btn-g" onclick="showHome()" style="width:100%">Volver a inicio</button></div>';
+        // LO QUE DICE DEPENDE DE LO QUE PASO, no de la esperanza. Antes
+        // decia "El registro se guardo" siempre: si el error ocurria antes
+        // del POST, o el POST habia sido rechazado, la persona leia que
+        // quedo guardado y no quedaba. Asi es como un test que no se
+        // guardaba durante meses no genero un solo reporte.
+        const _txtG = (_guardado === true)
+          ? '<span style="color:#15803d">El registro se guard\u00f3.</span> Hubo un problema mostrando el detalle visual; lo vamos a corregir.'
+          : (_guardado === false)
+            ? '<span style="color:#b91c1c">El registro NO se guard\u00f3.</span> Sac\u00e1 una captura de esta pantalla y avisanos.'
+            : '<span style="color:#b45309">El registro no se intent\u00f3 guardar.</span> Si ten\u00e9s sesi\u00f3n iniciada y el test dur\u00f3 3 minutos o m\u00e1s, esto es un error nuestro: avisanos.';
+        const _icoG = (_guardado === true) ? '\u2713' : (_guardado === false) ? '\u26a0' : '\u26a0';
+        cont2.innerHTML='<div style="padding:30px 20px;text-align:center"><div style="font-size:44px;margin-bottom:10px">'+_icoG+'</div><div style="font-size:18px;font-weight:500;color:var(--label);margin-bottom:6px">Test completado</div><div style="font-size:14px;color:var(--label-2);margin-bottom:18px">'+S.pvtRTs.length+' reacciones · TR promedio: '+minRT+' ms</div><div style="font-size:12px;color:var(--label-3);margin-bottom:20px">'+_txtG+'</div><button class="btn btn-g" onclick="showHome()" style="width:100%">Volver a inicio</button></div>';
         showScreen('pvt-result');
       } else {
         toast('Hubo un problema al procesar el test: '+(err&&err.message||err));
