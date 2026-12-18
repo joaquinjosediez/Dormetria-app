@@ -32,7 +32,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer crossorigin="anonymous" onerror="window._chartFailed=true"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js" defer crossorigin="anonymous" onerror="console.warn('chartjs-adapter no cargó')"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3/dist/chartjs-plugin-annotation.min.js" defer crossorigin="anonymous"></script>
-<link rel="stylesheet" href="css/styles.css?v=stg312-2b39cf81">
+<link rel="stylesheet" href="css/styles.css?v=stg313-2b39cf81">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -1397,13 +1397,13 @@
 
 <!-- Modularización (paso 1): helpers de métricas de sueño en archivo aparte.
      Debe cargar ANTES del script principal para que sus funciones existan. -->
-<script src="js/dormetria-sleep-metrics.js?v=stg312-e49c20eb"></script>
-<script src="js/dormetria-motor-orientacion.js?v=stg312-b71206d1"></script>
-<script src="js/dormetria-summary-nuevo.js?v=stg312-e82cc1d4"></script>
-<script src="js/dormetria-render-resumen.js?v=stg312-6d21577d"></script>
-<script src="js/dormetria-tcci.js?v=stg312-a72b2624"></script>
-<script src="js/dormetria-tabla-orden.js?v=stg312-634bff20"></script>
-<script src="js/dormetria-motor-sugerencias.js?v=stg312-f660c354"></script>
+<script src="js/dormetria-sleep-metrics.js?v=stg313-e49c20eb"></script>
+<script src="js/dormetria-motor-orientacion.js?v=stg313-b71206d1"></script>
+<script src="js/dormetria-summary-nuevo.js?v=stg313-e82cc1d4"></script>
+<script src="js/dormetria-render-resumen.js?v=stg313-6d21577d"></script>
+<script src="js/dormetria-tcci.js?v=stg313-a72b2624"></script>
+<script src="js/dormetria-tabla-orden.js?v=stg313-634bff20"></script>
+<script src="js/dormetria-motor-sugerencias.js?v=stg313-f660c354"></script>
 <script>
 
 // Detect file:// protocol - CDN scripts won't load, show helpful message
@@ -1422,7 +1422,7 @@ if(window.location.protocol === 'file:'){
 
 // v20260520-final
 const SU='https://sojvsbwpqdwjuvezdhby.supabase.co';
-const APP_VERSION='stg312';
+const APP_VERSION='stg313';
 
 // BANNER DE STAGING. Esta copia apunta al MISMO proyecto de Supabase
 // que produccion: lo que se guarde aca toca datos de pacientes reales.
@@ -18236,7 +18236,7 @@ async function pvtFinish(){
         'y <b>no se compara con valores publicados</b>.<br><br>Lo que s\u00ed sirve es <b>tu propia serie</b>: '+
         'mismo tel\u00e9fono, misma duraci\u00f3n, distintos d\u00edas. Si quer\u00e9s un n\u00famero comparable con la '+
         'literatura, hac\u00e9 el test en una computadora con teclado.</div>';
-    })()}<div style="font-size:11.5px;color:var(--ink3);line-height:1.55;padding:2px 0 10px"><b>Cómo se cuentan.</b> Un lapso es una respuesta de más de <b>${LAPSO_MS} ms</b> (el corte clásico del PVT, Dinges y Powell 1985), medida sobre la serie ya corregida por la latencia de tu pantalla. Las de más de 1000 ms se cuentan aparte y no entran en el promedio; las de menos de 100 ms son arranques falsos y tampoco.</div>${dur<3?`<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:12px;color:#92400e;line-height:1.55"><b>Esto fue una prueba de ${dur} minuto${dur===1?'':'s'}.</b> Con estímulos cada 2 a 10 segundos salen apenas 6 a 12 respuestas: no alcanzan para estimar lapsos, que es la medida principal. <b>No se guardó</b>. Para medir de verdad, usá 5 o 10 minutos.</div>`:''}<div class="info-row"><span class="info-label">Lapsos prolongados (&gt; 1 s)</span><div style="text-align:right"><div style="font-size:16px;font-weight:500;color:${lapsosLargos>0?'#9b1c1c':'#14532d'}">${lapsosLargos}</div><div style="font-size:11px;color:var(--ink3)">${lapsosLargos>0?'quedan fuera del promedio':'ninguno'}</div></div></div><div class="info-row"><span class="info-label">Arranques falsos (&lt; 100 ms)</span><div style="text-align:right"><div style="font-size:16px;font-weight:500;color:${arranquesFalsos>2?'#9a3412':'#14532d'}">${arranquesFalsos}</div><div style="font-size:11px;color:var(--ink3)">${arranquesFalsos>2?'muchos: se adelantó al estímulo':'no entran en el promedio'}</div></div></div><div class="info-row"><span class="info-label">Reacciones</span><span class="info-val">${S.pvtRTs.length}</span></div>${DEVICE_OFFSET?`<div style="font-size:11px;color:var(--ink3);line-height:1.5;padding:8px 0 0">Se descontaron <b>${Math.abs(DEVICE_OFFSET)} ms</b> de latencia de tu pantalla, medidos en la calibración. El tiempo medio y los lapsos salen los dos de la serie corregida.</div>`:''}<div class="divider"></div><div class="sec-title">Distribución (ms)</div><div style="height:140px;position:relative;margin-bottom:6px"><canvas id="pvt-hist"></canvas></div><div style="display:flex;gap:10px;margin-top:16px"><button class="btn btn-s" onclick="showPVT()" style="flex:1">Repetir</button><button class="btn btn-g" onclick="dmVerRegistrosPvt()" style="flex:1">Ver mis registros</button></div></div>`;
+    })()}<div style="font-size:11.5px;color:var(--ink3);line-height:1.55;padding:2px 0 10px"><b>Cómo se cuentan.</b> Un lapso es una respuesta de más de <b>${LAPSO_MS} ms</b> (el corte clásico del PVT, Dinges y Powell 1985), medida sobre la serie ya corregida por la latencia de tu pantalla. Las de más de 1000 ms se cuentan aparte y no entran en el promedio; las de menos de 100 ms son arranques falsos y tampoco.</div>${dur<3?`<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:12px;color:#92400e;line-height:1.55"><b>Esto fue una prueba de ${dur} minuto${dur===1?'':'s'}.</b> Con estímulos cada 2 a 10 segundos salen apenas 6 a 12 respuestas: no alcanzan para estimar lapsos, que es la medida principal. <b>No se guardó</b>. Para medir de verdad, usá 5 o 10 minutos.</div>`:''}<div class="info-row"><span class="info-label">Lapsos prolongados (&gt; 1 s)</span><div style="text-align:right"><div style="font-size:16px;font-weight:500;color:${lapsosLargos>0?'#9b1c1c':'#14532d'}">${lapsosLargos}</div><div style="font-size:11px;color:var(--ink3)">${lapsosLargos>0?'quedan fuera del promedio':'ninguno'}</div></div></div><div class="info-row"><span class="info-label">Arranques falsos (&lt; 100 ms)</span><div style="text-align:right"><div style="font-size:16px;font-weight:500;color:${arranquesFalsos>2?'#9a3412':'#14532d'}">${arranquesFalsos}</div><div style="font-size:11px;color:var(--ink3)">${arranquesFalsos>2?'muchos: se adelantó al estímulo':'no entran en el promedio'}</div></div></div><div class="info-row"><span class="info-label">Reacciones</span><span class="info-val">${S.pvtRTs.length}</span></div>${DEVICE_OFFSET?`<div style="font-size:11px;color:var(--ink3);line-height:1.5;padding:8px 0 0">Se descontaron <b>${Math.abs(DEVICE_OFFSET)} ms</b> de latencia de tu pantalla, medidos en la calibración. El tiempo medio y los lapsos salen los dos de la serie corregida.</div>`:''}<div class="divider"></div><div class="sec-title">Distribución (ms)</div><div style="height:140px;position:relative;margin-bottom:6px"><canvas id="pvt-hist"></canvas></div><div style="font-size:10px;color:var(--ink3);text-align:center;padding:10px 0 0">${(typeof APP_VERSION!=='undefined')?APP_VERSION:''} · ${deviceType}</div><div style="display:flex;gap:10px;margin-top:16px"><button class="btn btn-s" onclick="showPVT()" style="flex:1">Repetir</button><button class="btn btn-g" onclick="dmVerRegistrosPvt()" style="flex:1">Ver mis registros</button></div></div>`;
   // Calibration offset note
   if(DEVICE_OFFSET !== 0 && cont){
     const calibDiv = document.createElement('div');
@@ -18264,6 +18264,11 @@ async function pvtFinish(){
   }catch(err){
     // Si algo en el procesamiento/render falla, mostrar al menos un mensaje útil
     console.error('[PVT] pvtFinish error:', err);
+    // Al buffer local, explicitamente. No alcanza con console.error: el
+    // enganche global puede no estar, el remoto puede estar bloqueado
+    // por CORS —lo esta— y el buffer es lo unico que sobrevive a cerrar
+    // la app. Es lo que se lee con dmCopyDiagnostics().
+    try{ _dmLogError('pvt-finish', (err&&err.message)||String(err), (err&&err.stack)||'', 'pvtFinish'); }catch(_){}
     try{
       const minRT = S.pvtRTs && S.pvtRTs.length ? Math.round(S.pvtRTs.filter(r=>r<=1000).reduce((a,b)=>a+b,0)/Math.max(1,S.pvtRTs.filter(r=>r<=1000).length)) : null;
       const cont2=document.getElementById('pvt-result-content');
@@ -18282,8 +18287,31 @@ async function pvtFinish(){
         cont2.innerHTML='<div style="padding:30px 20px;text-align:center"><div style="font-size:44px;margin-bottom:10px">'+_icoG+'</div><div style="font-size:18px;font-weight:500;color:var(--label);margin-bottom:6px">Test completado</div><div style="font-size:14px;color:var(--label-2);margin-bottom:18px">'+S.pvtRTs.length+' reacciones · TR promedio: '+minRT+' ms</div><div style="font-size:12px;color:var(--label-3);margin-bottom:20px">'+_txtG+'</div><button class="btn btn-g" onclick="showHome()" style="width:100%">Volver a inicio</button></div>';
         showScreen('pvt-result');
       } else {
-        toast('Hubo un problema al procesar el test: '+(err&&err.message||err));
-        showScreen('home');
+        // IRSE A INICIO ES LA PEOR SALIDA POSIBLE. La persona hizo cinco
+        // minutos de test, la pantalla cambia sola y no queda nada: ni
+        // el resultado, ni el motivo, ni como reportarlo. Paso dos veces
+        // seguidas y en las dos tuve que pedir la consola.
+        //
+        // Ahora el error se muestra en la pantalla del test, con la
+        // version, que es lo que hace falta para saber si el telefono
+        // esta sirviendo una copia vieja desde el service worker.
+        const _v = (typeof APP_VERSION!=='undefined') ? APP_VERSION : '?';
+        const _c3 = document.getElementById('pvt-result-content');
+        if(_c3){
+          _c3.innerHTML = '<div style="padding:28px 20px"><div style="font-size:40px;text-align:center;margin-bottom:10px">\u26a0</div>'+
+            '<div style="font-size:17px;font-weight:600;text-align:center;color:var(--label);margin-bottom:8px">El test no se pudo procesar</div>'+
+            '<div style="font-size:13px;color:var(--label-2);line-height:1.55;margin-bottom:14px">'+
+            'Tus respuestas no se perdieron por tu culpa: fall\u00f3 la app. Saca\u00e1 una captura de este recuadro y mandanosla.</div>'+
+            '<div style="background:var(--bg-secondary);border-radius:10px;padding:11px 13px;font-family:ui-monospace,monospace;'+
+            'font-size:11px;color:var(--label-2);line-height:1.5;word-break:break-word">'+
+            'versi\u00f3n: '+escHtml(_v)+'<br>reacciones: '+(S.pvtRTs?S.pvtRTs.length:0)+
+            '<br>error: '+escHtml(String((err&&err.message)||err))+'</div>'+
+            '<button class="btn btn-g" onclick="dmVerRegistrosPvt()" style="width:100%;margin-top:16px">Ver mis registros</button>'+
+            '<button class="btn btn-s" onclick="showHome()" style="width:100%;margin-top:8px">Volver a inicio</button></div>';
+          showScreen('pvt-result');
+        }else{
+          toast('Hubo un problema al procesar el test ('+_v+'): '+(err&&err.message||err));
+        }
       }
     }catch(_){ try{ showScreen('home'); }catch(_2){} }
   }finally{

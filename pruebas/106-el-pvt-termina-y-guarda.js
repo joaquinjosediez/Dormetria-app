@@ -99,7 +99,16 @@ r.seccion('2 · pvtFinish corre de punta a punta sin lanzar:');
       fetch: async () => { llamadas.push('post'); return {
         ok: true, status: 201, clone(){ return this; },
         json: async () => ({}), text: async () => '' }; },
-      dmUmbralLapso: d => (Number(d) <= 3 ? 355 : 500),
+      dmUmbralLapso: () => 500,
+      // CON la calibracion hecha. La version anterior de esta prueba no
+      // definia dmPisoDispositivo, asi que el bloque del margen —que es
+      // codigo nuevo y el que corre en el telefono de alguien que acaba
+      // de calibrar— nunca se ejecutaba. Una prueba que saltea justo el
+      // camino nuevo no prueba el camino nuevo.
+      dmPisoDispositivo: () => 260,
+      escHtml: x => String(x),
+      _dmLogError(){},
+      APP_VERSION: 'modPRUEBA',
       getDeviceOffset: () => -20,
       getCircRef: () => 270, getLapRef: () => 2,
       getCircBand: () => ({ name: 'Noche', bg: '#eee', color: '#333' }),
@@ -167,6 +176,10 @@ r.seccion('2 · pvtFinish corre de punta a punta sin lanzar:');
         // El botón lleva al historial, como el diario.
         r.ok(/dmVerRegistrosPvt\(\)/.test(html),
              'y el botón principal lleva a los registros, no a inicio');
+        r.ok(/margen/.test(html),
+             'y con la calibración hecha aparece el margen contra el piso del dispositivo');
+        r.ok(/modPRUEBA/.test(html),
+             'y la versión queda visible en el resultado  · una captura alcanza para saber si el teléfono tiene una copia vieja');
         r.ok(!/goHomeCtx\(\)/.test(html),
              '  ya no manda a la pantalla de inicio');
 
