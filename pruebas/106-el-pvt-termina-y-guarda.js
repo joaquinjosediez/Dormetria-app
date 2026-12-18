@@ -148,8 +148,10 @@ r.seccion('2 · pvtFinish corre de punta a punta sin lanzar:');
         r.ok(/Lapsos \(&gt; 500 ms\)|Lapsos \(> 500 ms\)/.test(html),
              'y los lapsos CON su umbral a la vista  · un número de lapsos sin umbral no se puede comparar');
         r.ok(/Arranques falsos/.test(html), 'y los arranques falsos, aparte');
-        r.ok(/Respuestas de m[áa]s de 1 s/.test(html),
-             'y las de más de un segundo, que no entran en el promedio');
+        // Se llaman "lapsos prolongados" desde mod312: "super lapso" no
+        // es un término que use la literatura del PVT.
+        r.ok(/Lapsos prolongados/.test(html),
+             'y los lapsos prolongados, que no entran en el promedio');
 
         // El resumen de arriba: lo primero que se ve, sin scrollear.
         const cabeza = html.slice(0, html.indexOf('Contexto circadiano'));

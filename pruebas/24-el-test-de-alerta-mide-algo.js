@@ -22,8 +22,15 @@ r.seccion('La opción de 1 minuto no está:');
 
 const opts = (html.match(/data-d="(\d+)"/g) || []).map(s => s.replace(/\D/g,''));
 r.ok(opts.indexOf('1') < 0, 'no hay botón de 1 minuto', 'opciones: ' + opts.join(', '));
-r.ok(opts.indexOf('3') >= 0, 'la más corta es la de 3 min, que sí está validada');
-r.ok(opts.length >= 3, 'y siguen estando las otras', opts.length + ' opciones');
+// mod312 saco tambien la de 3 minutos. El corte de lapso del PVT-B
+// (355 ms) es correcto en la literatura, pero en un telefono el piso de
+// tiempo de reaccion ronda los 350: con ese corte casi toda respuesta
+// cuenta como lapso. Y tener DOS umbrales para la misma medida impedia
+// comparar un test con otro. Queda un solo corte, 500 ms, con 5 y 10.
+r.ok(opts.indexOf('3') < 0, 'tampoco la de 3 min  · opciones: ' + opts.join(', '));
+r.ok(/Probar 1 minuto \(no se guarda\)/.test(html),
+     'y el minuto queda como PRUEBA explicita, fuera de las duraciones que se guardan');
+r.ok(opts.length === 2, 'y quedan las dos que se guardan  \u00b7 ' + opts.join(' y ') + ' min');
 
 r.seccion('Y no se puede llegar por otro lado:');
 
