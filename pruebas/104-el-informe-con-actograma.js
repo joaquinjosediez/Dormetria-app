@@ -137,12 +137,47 @@ r.ok(/doc\.splitTextToSize = function/.test(app),
 r.seccion('5 · El aviso dice por qué, no sólo que no:');
 r.ok(!/toast\('Necesitás al menos 5 noches registradas'\)/.test(app),
      'ya no dice "al menos 5 noches registradas" a secas');
-r.ok(/El informe cubre el último mes y ahí hay/.test(app),
-     'ahora nombra la ventana y cuántas hay adentro');
-r.ok(/Tenés '\+_viejas\+/.test(app),
-     '  y cuántas hay en total, que es lo que hacía parecer roto el botón');
-r.ok(/la más reciente es del/.test(app),
-     '  y la fecha de la última, para que se entienda qué quedó afuera');
+r.ok(/El informe necesita al menos 5 noches registradas y hay/.test(app),
+     'dice cuántas hay');
+r.ok(/No importa de cuándo sean/.test(app),
+     '  y que la fecha no importa: el informe ya no se corta por calendario');
+
+// ── 7 · La ventana: 30 noches REGISTRADAS, no 30 días ───────────
+//
+// "Que sea de los últimos 30 días registrados aunque no sean del último
+// mes cronológico. No importa si hay baches, se puede aclarar de cuándo
+// a cuándo es."
+//
+// Cortar por fecha dejaba sin informe a quien dejó de cargar hace cinco
+// semanas, o a quien carga de a tramos — aunque tuviera sesenta noches
+// en la base. Un bache declarado no invalida nada; uno escondido sí.
+r.seccion('7 · Las 30 noches registradas, con su rango:');
+r.ok(!/const cutoff=new Date\(\); cutoff\.setDate\(cutoff\.getDate\(\)-30\);\s*\n\s*const d30=\(diary\|\|\[\]\)\.filter\(e=>new Date\(e\.diary_date\)>=cutoff\);\s*\n\s*\/\/ EL MENSAJE/.test(app),
+     'el informe del paciente ya no corta por fecha');
+r.ok(/LAS ÚLTIMAS 30 NOCHES REGISTRADAS, no los últimos 30 días/.test(app),
+     '  y el motivo queda escrito');
+r.ok(/\.slice\(0,30\);/.test(app), 'toma las 30 más recientes, haya baches o no');
+r.ok(/cobertura: _span>0 \? Math\.round\(d30\.length\/_span\*100\) : null/.test(app),
+     'calcula la cobertura: 30 de 30 no es lo mismo que 30 de 74');
+r.ok(/entre el '\+_fDMA\(_rango\.ini\)\+' y el '\+_fDMA\(_rango\.fin\)/.test(app),
+     'el informe dice de cuándo a cuándo, en la primera frase');
+r.ok(/REGISTRO INTERMITENTE/.test(app),
+     'y avisa aparte cuando la cobertura es baja');
+r.ok(/_rango\.cobertura < 70/.test(app),
+     '  por debajo del 70 %  · un umbral, no una impresión');
+r.ok(/la REGULARIDAD de horarios '\+\s*\n?\s*'queda subestimada: los huecos no se cuentan como variación/.test(app),
+     '  con la consecuencia clínica concreta, no un "tomar con cautela"');
+r.ok(/noches registradas' \+\s*\n\s*\(_rango \? ' . ' \+ _fDMA\(_rango\.ini\)/.test(app),
+     'y el título del actograma también lleva el rango');
+{
+  // El informe del PROFESIONAL sigue cortando por 30 días calendario, y
+  // está bien: él mira la ficha de un paciente activo, no exporta un
+  // histórico. Si esto cambiara sin querer, la prueba lo dice.
+  const i = app.indexOf('async function exportDoctorPDF');
+  const cuerpo = app.slice(i, i + 3000);
+  r.ok(/cutoff\.setDate\(cutoff\.getDate\(\)-30\)/.test(cuerpo),
+       'el informe del profesional sigue siendo de los últimos 30 días calendario');
+}
 
 // ── 6 · El logo ──────────────────────────────────────────────────────
 r.seccion('6 · El logo, sin tocar la luna:');
