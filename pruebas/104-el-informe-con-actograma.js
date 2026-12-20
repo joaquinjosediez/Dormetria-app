@@ -176,13 +176,17 @@ r.ok(/la REGULARIDAD de horarios '\+\s*\n?\s*'queda subestimada: los huecos no s
 r.ok(/noches registradas' \+\s*\n\s*\(_rango \? ' . ' \+ _fDMA\(_rango\.ini\)/.test(app),
      'y el título del actograma también lleva el rango');
 {
-  // El informe del PROFESIONAL sigue cortando por 30 días calendario, y
-  // está bien: él mira la ficha de un paciente activo, no exporta un
-  // histórico. Si esto cambiara sin querer, la prueba lo dice.
+  // mod317: el informe del profesional dejo de tener generador propio y
+  // llama al mismo. Por lo tanto usa la MISMA ventana —las 30 noches
+  // registradas— que el del paciente. Esta prueba antes verificaba que
+  // fueran distintos; ahora verifica que sean iguales, que es lo que se
+  // pidio: "que sea igual al que arma desde el perfil paciente".
   const i = app.indexOf('async function exportDoctorPDF');
-  const cuerpo = app.slice(i, i + 3000);
-  r.ok(/cutoff\.setDate\(cutoff\.getDate\(\)-30\)/.test(cuerpo),
-       'el informe del profesional sigue siendo de los últimos 30 días calendario');
+  const cuerpo = app.slice(i, app.indexOf('\n}', i) + 2);
+  r.ok(!/cutoff\.setDate/.test(cuerpo),
+       'el informe del profesional ya no corta por su cuenta');
+  r.ok(/exportInformeParaProfesional\('completo'/.test(cuerpo),
+       '  usa el generador unico, con la misma ventana de 30 noches registradas');
 }
 
 // ── 6 · El logo ──────────────────────────────────────────────────────

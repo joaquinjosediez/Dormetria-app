@@ -99,22 +99,64 @@ r.seccion('2 · pvtFinish corre de punta a punta sin lanzar:');
       fetch: async () => { llamadas.push('post'); return {
         ok: true, status: 201, clone(){ return this; },
         json: async () => ({}), text: async () => '' }; },
-      dmUmbralLapso: () => 500,
+      // NO SE STUBEAN LAS FUNCIONES DE LA PROPIA APP.
+      //
+      // OJO CON EL ORDEN: un spread se pisa con cualquier clave
+      // literal que venga DESPUES. La primera version dejo los dobles
+      // mas abajo y seguian ganando: la prueba pasaba igual con el
+      // codigo roto. Verificado rompiendolo a proposito.
+      //
+      // La version anterior reemplazaba getCircRef, getLapRef,
+      // getCircBand, getRTCat, calcSD, dmUmbralLapso y getDeviceOffset
+      // por dobles. Y getCircRef estaba ROTA —leia CIRC_RT, una tabla
+      // que solo existia como const local adentro de otra funcion— asi
+      // que lanzaba en cada test. La prueba la tapaba con un doble.
+      //
+      // Un doble de una funcion propia convierte la prueba en un
+      // comprobante de que mis suposiciones son consistentes entre si.
+      // Se stubea SOLO lo externo: red, DOM, graficos, pantallas.
+      ...(function(){
+        const api = {};
+        [['getCircRef','function getCircRef('],
+         ['getLapRef','function getLapRef('],
+         ['getCircBand','function getCircBand('],
+         ['getRTCat','function getRTCat('],
+         ['dmUmbralLapso','function dmUmbralLapso('],
+         ['getDeviceOffset','function getDeviceOffset('],
+         ['calcSD','function calcSD('],
+         ['dmPisoDispositivo','function dmPisoDispositivo(']].forEach(function(par){
+          const k = app.indexOf(par[1]);
+          if(k < 0) return;
+          // Hasta el cierre de la funcion: llave en columna 0, o fin de linea
+          // para las de una sola linea.
+          let fin = app.indexOf('\n}', k);
+          const finLinea = app.indexOf('\n', k);
+          if(finLinea > 0 && app.slice(k, finLinea).split('{').length === app.slice(k, finLinea).split('}').length)
+            fin = finLinea;
+          else fin = fin + 2;
+          api[par[0]] = app.slice(k, fin);
+        });
+        // Se evaluan con CIRC_RT de verdad, tomada del archivo.
+        const iC = app.indexOf('const CIRC_RT = [');
+        const circ = app.slice(iC, app.indexOf('];', iC) + 2);
+        const fuente = circ + '\n' + Object.values(api).join('\n') +
+          '\n; return {' + Object.keys(api).join(',') + '};';
+        return new Function('window','localStorage','CALIB_KEY','navigator', fuente)(
+          { _dmPvtHist: [] },
+          { getItem: () => JSON.stringify({ offset:-100, p10:260 }) },
+          'dm_device_calib',
+          { maxTouchPoints: 0 }
+        );
+      })(),
       // CON la calibracion hecha. La version anterior de esta prueba no
       // definia dmPisoDispositivo, asi que el bloque del margen —que es
       // codigo nuevo y el que corre en el telefono de alguien que acaba
       // de calibrar— nunca se ejecutaba. Una prueba que saltea justo el
       // camino nuevo no prueba el camino nuevo.
-      dmPisoDispositivo: () => 260,
       escHtml: x => String(x),
       _dmLogError(){},
       dmPvtTraza(){},
       APP_VERSION: 'modPRUEBA',
-      getDeviceOffset: () => -20,
-      getCircRef: () => 270, getLapRef: () => 2,
-      getCircBand: () => ({ name: 'Noche', bg: '#eee', color: '#333' }),
-      getRTCat: () => ({ color: '#333' }),
-      calcSD: a => a.length ? 42 : 0,
       pvtStop(){ entorno.S.pvtFinishing = false; },
       pvtRemoveListeners(){}, pvtSetMsg(){}, pvtSetSub(){},
       showScreen(p){ llamadas.push('screen:' + p); },

@@ -143,8 +143,8 @@ r.seccion('2 · Con un error adentro, qué hace de verdad:');
       r.ok(!llamadas.includes('screen:home'),
            'tampoco manda a inicio  · ' + llamadas.filter(x => x.startsWith('screen')).join(', '));
       const h2 = win.document.getElementById('pvt-result-content').innerHTML;
-      r.ok(/no se intent/.test(h2),
-           'dice que no se intentó guardar  · y no que se guardó');
+      r.ok(/antes de que se intentara guardar/.test(h2),
+           'dice que el error fue antes de intentar guardar  · y no que se guardó');
       r.ok(!/El registro se guard\u00f3\.|El registro se guardó\./.test(h2),
            '  sin afirmar un guardado que no ocurrió');
       return correr('antes', false);
@@ -153,8 +153,8 @@ r.seccion('2 · Con un error adentro, qué hace de verdad:');
       r.ok(!llamadas.includes('screen:home'),
            'tampoco manda a inicio  · ' + llamadas.filter(x => x.startsWith('screen')).join(', '));
       const html = win.document.getElementById('pvt-result-content').innerHTML;
-      r.ok(/no se intent/.test(html),
-           'y distingue "no se intentó" de "falló"  · son problemas distintos');
+      r.ok(/no hay sesi\u00f3n iniciada|no hay sesión iniciada/.test(html),
+           'sin sesión lo dice as\u00ed, con su propio texto  · no mezclado con los otros casos');
 
       r.cerrar('El bloque que existía para explicar el error era el que lo tapaba.');
     });

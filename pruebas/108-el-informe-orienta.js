@@ -87,8 +87,51 @@ r.seccion('3 · El promedio de acostarse no cae al mediodía:');
 }
 r.ok(/Líneas punteadas: hora promedio de acostarse/.test(app),
      'y el informe explica qué son las punteadas');
-r.ok(/_ref\('barra',\[26,74,58\],'sueño'/.test(app),
-     'hay referencias de cada color y cada forma');
+{
+  // Las referencias se nombran completas: esto lo lee alguien que nunca
+  // vio la app. "latencia" y "en cama" no se entienden solos.
+  // Se EVALUA la tabla, no se busca el texto: en el archivo las tildes
+  // van como \\u00fa y buscar "\u00faltima" no encuentra "\\u00faltima".
+  // Comparar contra lo que el navegador va a mostrar, no contra como
+  // quedo escrito.
+  const i = app.indexOf('const _REFS = [');
+  const REFS = new Function('return ' + app.slice(app.indexOf('[', i),
+                                                  app.indexOf('];', i) + 1))();
+  const etiquetas = REFS.map(x => x[2]);
+  r.ok(REFS.length >= 9, 'hay ' + REFS.length + ' referencias');
+  ['dormido', 'acostado/a sin dormir (latencia)', 'despierto/a en la cama',
+   'pantallas antes de acostarse', 'fin del ejercicio', '\u00faltima cafe\u00edna',
+   '\u00faltimo alcohol', 'noche que termina en ma\u00f1ana libre'
+  ].forEach(function(t){
+    r.ok(etiquetas.indexOf(t) >= 0, 'nombra "' + t + '"');
+  });
+  r.ok(etiquetas.every(t => t.length > 5),
+       '  ninguna abreviada  \u00b7 la mas corta: "' +
+       etiquetas.slice().sort((a,b)=>a.length-b.length)[0] + '"');
+}
+
+// \u2500\u2500 9 \u00b7 Un solo informe para las dos caras \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+//
+// Hab\u00eda DOS generadores: el del paciente y exportDoctorPDF, 15.700
+// caracteres aparte, con otro encabezado, otra tabla y sin actograma ni
+// orientaci\u00f3n. El profesional y el paciente pod\u00edan llegar a la misma
+// consulta con dos papeles distintos del mismo registro.
+r.seccion('9 \u00b7 El informe del profesional es el mismo:');
+{
+  const i = app.indexOf('async function exportDoctorPDF');
+  const fn = app.slice(i, app.indexOf('\n}', i) + 2);
+  r.ok(/exportInformeParaProfesional\('completo', \{ u: u, recs: S\.viewRecs \}\)/.test(fn),
+       'exportDoctorPDF llama al generador \u00fanico');
+  r.ok(fn.split('\n').length < 10,
+       '  y ya no tiene un generador propio  \u00b7 ' + fn.split('\n').length + ' l\u00edneas');
+  r.ok(!/new jsPDF/.test(fn), '  no crea su propio documento');
+  r.ok(/Ac\u00e1 viv\u00eda un segundo generador|Acá vivía un segundo generador/.test(app),
+       'con el motivo escrito, para que no vuelva a aparecer un segundo');
+  r.ok(/async function exportInformeParaProfesional\(modo, sujeto\)/.test(app),
+       'el generador acepta a qui\u00e9n se le hace el informe');
+  r.ok(/const u = \(sujeto && sujeto\.u\) \? sujeto\.u : S\.user;/.test(app),
+       '  y sin sujeto, es el del usuario logueado');
+}
 r.ok(/un grafico que necesita que\s*\n?\s*\/\/ se lo expliquen aparte no sirve/.test(app),
      '  con el motivo: una consulta dura 15 minutos');
 

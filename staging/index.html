@@ -32,7 +32,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer crossorigin="anonymous" onerror="window._chartFailed=true"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js" defer crossorigin="anonymous" onerror="console.warn('chartjs-adapter no cargó')"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3/dist/chartjs-plugin-annotation.min.js" defer crossorigin="anonymous"></script>
-<link rel="stylesheet" href="css/styles.css?v=stg316-2b39cf81">
+<link rel="stylesheet" href="css/styles.css?v=stg317-2b39cf81">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -1397,13 +1397,13 @@
 
 <!-- Modularización (paso 1): helpers de métricas de sueño en archivo aparte.
      Debe cargar ANTES del script principal para que sus funciones existan. -->
-<script src="js/dormetria-sleep-metrics.js?v=stg316-e49c20eb"></script>
-<script src="js/dormetria-motor-orientacion.js?v=stg316-b71206d1"></script>
-<script src="js/dormetria-summary-nuevo.js?v=stg316-e82cc1d4"></script>
-<script src="js/dormetria-render-resumen.js?v=stg316-6d21577d"></script>
-<script src="js/dormetria-tcci.js?v=stg316-a72b2624"></script>
-<script src="js/dormetria-tabla-orden.js?v=stg316-634bff20"></script>
-<script src="js/dormetria-motor-sugerencias.js?v=stg316-f660c354"></script>
+<script src="js/dormetria-sleep-metrics.js?v=stg317-e49c20eb"></script>
+<script src="js/dormetria-motor-orientacion.js?v=stg317-b71206d1"></script>
+<script src="js/dormetria-summary-nuevo.js?v=stg317-e82cc1d4"></script>
+<script src="js/dormetria-render-resumen.js?v=stg317-6d21577d"></script>
+<script src="js/dormetria-tcci.js?v=stg317-a72b2624"></script>
+<script src="js/dormetria-tabla-orden.js?v=stg317-634bff20"></script>
+<script src="js/dormetria-motor-sugerencias.js?v=stg317-f660c354"></script>
 <script>
 
 // Detect file:// protocol - CDN scripts won't load, show helpful message
@@ -1422,7 +1422,7 @@ if(window.location.protocol === 'file:'){
 
 // v20260520-final
 const SU='https://sojvsbwpqdwjuvezdhby.supabase.co';
-const APP_VERSION='stg316';
+const APP_VERSION='stg317';
 
 // BANNER DE STAGING. Esta copia apunta al MISMO proyecto de Supabase
 // que produccion: lo que se guarde aca toca datos de pacientes reales.
@@ -17427,8 +17427,49 @@ async function saveDiary(){
   }
 }
 
+// -- Referencia circadiana del tiempo de reaccion -------------------
+//
+// Esta tabla existia SOLO como `const` local adentro de la funcion que
+// dibuja el grafico circadiano, 6.000 lineas mas abajo. getCircRef la
+// leia como si fuera global: "Can't find variable: CIRC_RT", y
+// pvtFinish lanzaba ANTES de llegar a guardar. Esa es la causa de que
+// el test de alerta no guardara nada.
+//
+// Ahora se declara una sola vez, aca, y el grafico la usa de aca.
+const CIRC_RT = [258,263,268,275,280,278,270,265,260,258,260,265,
+                 270,278,280,282,285,288,290,288,282,275,268,262];
+window.CIRC_RT = CIRC_RT;
+
 function getCircRef(h,sleep){return Math.round((CIRC_RT[h]||270)+Math.max(0,7-(sleep||7))*15);}
-function getLapRef(h,sleep,dur){return Math.round(((CIRC_LAP[h]||1)*dur/5)+Math.max(0,7-(sleep||7))*0.5);}
+
+// -- Lapsos esperados: ya no se inventa una tabla -------------------
+//
+// getLapRef leia `CIRC_LAP`, una tabla de lapsos esperados por hora que
+// NO EXISTE en ningun lado del archivo. Nunca existio. Asi que esta
+// funcion tambien lanzaba.
+//
+// La tentacion es escribir la tabla que falta. No la escribo: seria un
+// numero clinico inventado, y encima sobre un PVT medido en pantalla
+// tactil, donde ya sabemos que el conteo de lapsos se infla contra
+// cualquier norma publicada.
+//
+// Lo unico comparable es la serie de la propia persona. Si hay al menos
+// tres tests previos de la MISMA duracion, el esperado es su mediana;
+// si no, devuelve null y la pantalla dice que todavia no hay referencia
+// propia. Un "esperado" sin fundamento es peor que ninguno.
+function getLapRef(h, sleep, dur){
+  try{
+    const hist = (window._dmPvtHist || [])
+      .filter(function(p){ return p && p.lapses != null &&
+                                  Number(p.duration_min||0) === Number(dur); })
+      .map(function(p){ return Number(p.lapses); })
+      .filter(function(n){ return !isNaN(n); })
+      .sort(function(a,b){ return a-b; });
+    if(hist.length < 3) return null;
+    const m = Math.floor(hist.length/2);
+    return (hist.length % 2) ? hist[m] : Math.round((hist[m-1]+hist[m])/2);
+  }catch(_){ return null; }
+}
 // Umbral de lapso por duración del test. 355 ms para el PVT-B de 3 min
 // (Basner, Mollicone & Dinges 2011); 500 ms para el PVT clásico de 10 min y
 // para el de 5, que está más cerca de ese régimen.
@@ -18179,8 +18220,14 @@ async function pvtFinish(){
   const circRef=getCircRef(testHour,priorSleep||7);const lapseRef=getLapRef(testHour,priorSleep||7,dur);
   const circBand=getCircBand(testHour);const rtCat=getRTCat(meanRT,circRef);const deviation=meanRT-circRef;
   let level,emoji,color,msg;
-  if(deviation<=20&&lapses<=Math.max(0,lapseRef)){level='Alerta normal';emoji='🟢';color='#14532d';msg='Tu tiempo de reacción está dentro del rango esperado para este horario.';}
-  else if(deviation<=60&&lapses<=lapseRef+2){level='Alerta levemente reducida';emoji='🟡';color='#92400e';msg='Tu tiempo de reacción está algo por encima de lo esperado. Procedé con atención.';}
+  // lapseRef puede ser null (todavia no hay serie propia). En ese caso
+  // la clasificacion sale SOLO de la desviacion del tiempo de reaccion:
+  // sumar un umbral de lapsos inventado para no dejar el hueco seria
+  // exactamente lo que se acaba de sacar.
+  const _lr = (lapseRef == null) ? null : Math.max(0, lapseRef);
+  const _okLap = function(margen){ return (_lr == null) ? true : (lapses <= _lr + margen); };
+  if(deviation<=20&&_okLap(0)){level='Alerta normal';emoji='🟢';color='#14532d';msg='Tu tiempo de reacción está dentro del rango esperado para este horario.';}
+  else if(deviation<=60&&_okLap(2)){level='Alerta levemente reducida';emoji='🟡';color='#92400e';msg='Tu tiempo de reacción está algo por encima de lo esperado. Procedé con atención.';}
   else{level='Alerta reducida';emoji='🔴';color='#9b1c1c';msg='Tu tiempo de reacción está bastante por encima de lo esperado para este horario. Esta prueba mide cómo estás ahora, en este momento: no dice si podés conducir ni habilita a hacerlo. Si venís con somnolencia, es algo para conversar con un profesional.';}
   // Antes alcanzaba con dur>=1: un test de un minuto se guardaba como si
   // midiera lo mismo que uno de diez.
@@ -18286,7 +18333,7 @@ async function pvtFinish(){
   }
   const timeStr=now.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});const dateStr=now.toLocaleDateString('es-AR',{day:'2-digit',month:'short'});
   const cont=document.getElementById('pvt-result-content');
-  if(cont)cont.innerHTML=`<div style="background:var(--g800);padding:28px 20px;text-align:center"><div style="font-size:44px;margin-bottom:8px">${emoji}</div><div style="font-size:20px;font-weight:500;color:#f0faf7">${level}</div><div style="font-size:12px;color:var(--g200);margin-top:6px">${dateStr} · ${timeStr} · ${dur}min${priorSleep?' · 🛏 '+priorSleep+'h':''}</div><div style="display:flex;justify-content:center;gap:26px;margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.14)"><div><div style="font-size:26px;font-weight:600;color:#fff;line-height:1.1">${meanRT}<span style="font-size:13px;font-weight:400;color:var(--g200)"> ms</span></div><div style="font-size:11px;color:var(--g200);margin-top:2px">tiempo medio</div></div><div><div style="font-size:26px;font-weight:600;color:#fff;line-height:1.1">${lapses}</div><div style="font-size:11px;color:var(--g200);margin-top:2px">lapsos &gt;${LAPSO_MS} ms</div></div></div></div><div style="padding:20px"><div style="background:${color}18;border:1px solid ${color}44;border-radius:var(--r);padding:12px 14px;font-size:13px;color:${color};margin-bottom:16px">${msg}</div><div class="sec-title">Contexto circadiano</div><div style="background:${circBand.bg};border-radius:var(--r);padding:10px 14px;margin-bottom:14px;font-size:13px;color:${circBand.color}"><strong>${circBand.name}</strong> · ${timeStr}<br><span style="font-size:12px">Referencia poblacional: ${circRef} ms</span></div><div class="sec-title">Tus métricas</div><div class="info-row"><span class="info-label">Tiempo de reacción promedio</span><div style="text-align:right"><div style="font-size:16px;font-weight:500;color:${rtCat.color}">${meanRT} ms</div><div style="font-size:11px;color:var(--ink3)">Ref. de laboratorio: ${circRef} ms · ${deviation>=0?'+':''}${deviation} ms</div></div></div>${deviation>60&&deviceType==='móvil'?`<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin:2px 0 12px;font-size:12px;color:#475569;line-height:1.55"><b>Ese "+${deviation} ms" no significa lo que parece.</b> La referencia sale de PVT hechos con un dispositivo dedicado, botón físico y pantalla de respuesta inmediata. Un test en el navegador de un teléfono agrega latencia de toque, de evento y de dibujado que la calibración descuenta solo en parte. Es normal que acá te cueste bajar de 350–400 ms aunque estés perfectamente alerta.<br><br>Lo interpretable es <b>tu serie contra vos mismo</b>: mismo teléfono, misma duración, mismo dedo, distintos días. La comparación contra la referencia poblacional es orientativa, nada más.</div>`:''}<div class="info-row"><span class="info-label">Variabilidad (DS)</span><div style="text-align:right"><div style="font-size:16px;font-weight:500;color:${sd>80?'#9a3412':sd>50?'#92400e':'#14532d'}">${sd} ms</div><div style="font-size:11px;color:var(--ink3)">${sd>80?'Alta — posible fatiga':sd>50?'Moderada':'Baja — consistente'}</div></div></div><div class="info-row"><span class="info-label">Lapsos (&gt; ${LAPSO_MS} ms)</span><div style="text-align:right"><div style="font-size:16px;font-weight:500;color:${lapses>lapseRef+1?'#9b1c1c':lapses>0?'#92400e':'#14532d'}">${lapses}</div><div style="font-size:11px;color:var(--ink3)">Esperado: ≤${lapseRef}</div></div></div>${(function(){
+  if(cont)cont.innerHTML=`<div style="background:var(--g800);padding:28px 20px;text-align:center"><div style="font-size:44px;margin-bottom:8px">${emoji}</div><div style="font-size:20px;font-weight:500;color:#f0faf7">${level}</div><div style="font-size:12px;color:var(--g200);margin-top:6px">${dateStr} · ${timeStr} · ${dur}min${priorSleep?' · 🛏 '+priorSleep+'h':''}</div><div style="display:flex;justify-content:center;gap:26px;margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.14)"><div><div style="font-size:26px;font-weight:600;color:#fff;line-height:1.1">${meanRT}<span style="font-size:13px;font-weight:400;color:var(--g200)"> ms</span></div><div style="font-size:11px;color:var(--g200);margin-top:2px">tiempo medio</div></div><div><div style="font-size:26px;font-weight:600;color:#fff;line-height:1.1">${lapses}</div><div style="font-size:11px;color:var(--g200);margin-top:2px">lapsos &gt;${LAPSO_MS} ms</div></div></div></div><div style="padding:20px"><div style="background:${color}18;border:1px solid ${color}44;border-radius:var(--r);padding:12px 14px;font-size:13px;color:${color};margin-bottom:16px">${msg}</div><div class="sec-title">Contexto circadiano</div><div style="background:${circBand.bg};border-radius:var(--r);padding:10px 14px;margin-bottom:14px;font-size:13px;color:${circBand.color}"><strong>${circBand.name}</strong> · ${timeStr}<br><span style="font-size:12px">Referencia poblacional: ${circRef} ms</span></div><div class="sec-title">Tus métricas</div><div class="info-row"><span class="info-label">Tiempo de reacción promedio</span><div style="text-align:right"><div style="font-size:16px;font-weight:500;color:${rtCat.color}">${meanRT} ms</div><div style="font-size:11px;color:var(--ink3)">Ref. de laboratorio: ${circRef} ms · ${deviation>=0?'+':''}${deviation} ms</div></div></div>${deviation>60&&deviceType==='móvil'?`<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin:2px 0 12px;font-size:12px;color:#475569;line-height:1.55"><b>Ese "+${deviation} ms" no significa lo que parece.</b> La referencia sale de PVT hechos con un dispositivo dedicado, botón físico y pantalla de respuesta inmediata. Un test en el navegador de un teléfono agrega latencia de toque, de evento y de dibujado que la calibración descuenta solo en parte. Es normal que acá te cueste bajar de 350–400 ms aunque estés perfectamente alerta.<br><br>Lo interpretable es <b>tu serie contra vos mismo</b>: mismo teléfono, misma duración, mismo dedo, distintos días. La comparación contra la referencia poblacional es orientativa, nada más.</div>`:''}<div class="info-row"><span class="info-label">Variabilidad (DS)</span><div style="text-align:right"><div style="font-size:16px;font-weight:500;color:${sd>80?'#9a3412':sd>50?'#92400e':'#14532d'}">${sd} ms</div><div style="font-size:11px;color:var(--ink3)">${sd>80?'Alta — posible fatiga':sd>50?'Moderada':'Baja — consistente'}</div></div></div><div class="info-row"><span class="info-label">Lapsos (&gt; ${LAPSO_MS} ms)</span><div style="text-align:right"><div style="font-size:16px;font-weight:500;color:${lapses>lapseRef+1?'#9b1c1c':lapses>0?'#92400e':'#14532d'}">${lapses}</div><div style="font-size:11px;color:var(--ink3)">${lapseRef==null?'Sin referencia propia aún':'Tu mediana: '+lapseRef}</div></div></div>${(function(){
       // EL NUMERO SOLO SE PUEDE LEER CONTRA EL PISO DE ESTA PERSONA.
       // Si el piso medido en la calibracion esta en 330 ms, el corte de
       // 500 deja 170 ms de margen y cualquier titubeo cuenta como lapso.
@@ -18328,7 +18375,9 @@ async function pvtFinish(){
       (_guardado===false?'#991b1b':'#92400e');
     _av.innerHTML = (_guardado === false)
       ? '<b>Este test no qued\u00f3 registrado.</b> El resultado de abajo es v\u00e1lido, pero no vas a encontrarlo despu\u00e9s en tus registros.'
-      : '<b>Este test no se guard\u00f3.</b> Puede ser que no haya sesi\u00f3n iniciada o que la duraci\u00f3n sea menor a 3 minutos.';
+      : ((S.user && S.user.email)
+          ? '<b>Este test no lleg\u00f3 a guardarse.</b> El resultado de abajo es v\u00e1lido. La falla es nuestra y ya qued\u00f3 reportada.'
+          : '<b>Este test no se guard\u00f3: no hay sesi\u00f3n iniciada.</b> Entr\u00e1 con tu cuenta y repetilo.');
     cont.insertBefore(_av, cont.firstChild.nextSibling);
   }
   _tz('7-render-ok', { guardado:_guardado, hayCont: !!cont });
@@ -18358,7 +18407,9 @@ async function pvtFinish(){
           ? '<span style="color:#15803d">El registro se guard\u00f3.</span> Hubo un problema mostrando el detalle visual; lo vamos a corregir.'
           : (_guardado === false)
             ? '<span style="color:#b91c1c">El registro NO se guard\u00f3.</span> Sac\u00e1 una captura de esta pantalla y avisanos.'
-            : '<span style="color:#b45309">El registro no se intent\u00f3 guardar.</span> Si ten\u00e9s sesi\u00f3n iniciada y el test dur\u00f3 3 minutos o m\u00e1s, esto es un error nuestro: avisanos.';
+            : ((S.user && S.user.email)
+                ? '<span style="color:#b45309">El error ocurri\u00f3 antes de que se intentara guardar.</span> No es algo que hayas hecho mal: el test se complet\u00f3 bien y la falla es nuestra. Ya qued\u00f3 reportada sola.'
+                : '<span style="color:#b45309">No se guard\u00f3 porque no hay sesi\u00f3n iniciada.</span> Entr\u00e1 con tu cuenta y repetilo.');
         const _icoG = (_guardado === true) ? '\u2713' : (_guardado === false) ? '\u26a0' : '\u26a0';
         cont2.innerHTML='<div style="padding:30px 20px;text-align:center"><div style="font-size:44px;margin-bottom:10px">'+_icoG+'</div><div style="font-size:18px;font-weight:500;color:var(--label);margin-bottom:6px">Test completado</div><div style="font-size:14px;color:var(--label-2);margin-bottom:18px">'+S.pvtRTs.length+' reacciones · TR promedio: '+minRT+' ms</div><div style="font-size:12px;color:var(--label-3);margin-bottom:20px">'+_txtG+'</div><button class="btn btn-g" onclick="showHome()" style="width:100%">Volver a inicio</button></div>';
         showScreen('pvt-result');
@@ -23902,8 +23953,9 @@ async function renderCircadianPattern(container){
       const rtData = labels.map((_,h)=>hourData[h].length ? hourAvgs[h] : null);
       const lapseData = labels.map((_,h)=>hourData[h].length ? Math.round(hourData[h].reduce((a,b)=>a+b.lapses,0)/hourData[h].length) : null);
       
-      // Reference line (circadian reference RT)
-      const CIRC_RT=[258,263,268,275,280,278,270,265,260,258,260,265,270,278,280,282,285,288,290,288,282,275,268,262];
+      // Reference line (circadian reference RT). Es la MISMA tabla que usa
+      // getCircRef, declarada arriba de todo. Tenerla dos veces fue lo que
+      // permitio que una existiera y la otra no.
       
       killChart('circadian-chart');
       (function(){try{if(S.charts['circadian-chart'])S.charts['circadian-chart'].destroy();}catch(_){}})(),S.charts['circadian-chart']=new Chart(canvas, {
@@ -29659,7 +29711,17 @@ window.dmOrientacionInforme = dmOrientacionInforme;
 //   5. Escalas con puntaje sobre total y corte
 //   6. Límites explícitos del informe
 // El principio: que cada número se pueda verificar sin confiar en la app.
-async function exportInformeParaProfesional(modo){
+// `sujeto` permite generar el informe de OTRA persona: es lo que usa el
+// profesional desde la ficha del paciente. Sin parametro, el informe es
+// del usuario que esta logueado.
+//
+// Antes habia DOS generadores: este y exportDoctorPDF, 15.700 caracteres
+// aparte, con otro encabezado, otra tabla y sin actograma ni orientacion.
+// O sea que el profesional y el paciente podian llevar a la misma
+// consulta dos papeles que no decian lo mismo. Es el mismo patron que la
+// fragmentacion calculada en cuatro lugares, en el documento que sale de
+// la app hacia afuera.
+async function exportInformeParaProfesional(modo, sujeto){
   // 'breve' es el informe gratuito: lo que un profesional necesita para
   // orientarse en una hoja. El completo, con todas las escalas y todas las
   // metricas, queda para la version paga — dos paginas de tablas no le sirven
@@ -29667,14 +29729,19 @@ async function exportInformeParaProfesional(modo){
   const _breve = (modo!=='completo');
   try{
     if(!window.jspdf || !window.jspdf.jsPDF){ toast('El generador de PDF no cargó. Recargá la página.'); return; }
-    const u = S.user;
-    if(!u || !u.email){ toast('Iniciá sesión primero'); return; }
+    const u = (sujeto && sujeto.u) ? sujeto.u : S.user;
+    if(!u || !u.email){
+      toast(sujeto ? 'Abrí primero la ficha de un paciente' : 'Iniciá sesión primero');
+      return;
+    }
     toast('Generando informe…');
 
     const diary = await db.get('sleep_diary?patient_email=eq.'+encodeURIComponent(u.email)+
       '&order=diary_date.desc&limit=90&select=*').catch(()=>[]);
-    const recs  = await db.get('evaluations?patient_email=eq.'+encodeURIComponent(u.email)+
-      '&order=created_at.asc&select=*').catch(()=>[]);
+    const recs  = (sujeto && sujeto.recs && sujeto.recs.length)
+      ? sujeto.recs
+      : await db.get('evaluations?patient_email=eq.'+encodeURIComponent(u.email)+
+          '&order=created_at.asc&select=*').catch(()=>[]);
     // ── LAS ÚLTIMAS 30 NOCHES REGISTRADAS, no los últimos 30 días ──
     //
     // Antes se cortaba por fecha: todo lo de los últimos 30 días
@@ -29950,28 +30017,48 @@ async function exportInformeParaProfesional(modo){
         // Referencias. Sin esto el dibujo tiene seis colores y tres
         // formas y nadie sabe cual es cual: un grafico que necesita que
         // se lo expliquen aparte no sirve en una consulta de 15 minutos.
-        const _ref = function(tipo, rgb, txt, cx){
+        // REFERENCIAS CON NOMBRE COMPLETO, no abreviadas. Esto lo lee
+        // alguien de un centro de sueno que nunca vio la app: "latencia"
+        // y "en cama" no se entienden solos, y un dibujo que necesita que
+        // se lo expliquen aparte no sirve en una consulta de 15 minutos.
+        //
+        // Se acomodan en varias lineas segun el ancho real del texto, no
+        // en una fila fija: con nombres largos, una fila fija se sale de
+        // la hoja y nadie lo ve hasta imprimirlo.
+        const _REFS = [
+          ['barra',[26,74,58],        'dormido'],
+          ['barra',[167,196,183],     'acostado/a sin dormir (latencia)'],
+          ['barra',[203,213,225],     'despierto/a en la cama'],
+          ['barra',[126,200,164],     'siesta'],
+          ['barra',[148,163,184],     'pantallas antes de acostarse'],
+          ['barra',[194,84,125],      'noche con menstruaci\u00f3n'],
+          ['tri',  [21,128,61],       'fin del ejercicio'],
+          ['punto',[120,53,15],       '\u00faltima cafe\u00edna'],
+          ['rombo',[136,19,55],       '\u00faltimo alcohol'],
+          ['fondo',[243,244,246],     'noche que termina en ma\u00f1ana libre']
+        ];
+        doc.setFont('helvetica','normal'); doc.setFontSize(6.2);
+        let _cx = mg, _filaRef = 0;
+        const _anchoUtil = W - mg*2;
+        _REFS.forEach(function(ref){
+          const tipo = ref[0], rgb = ref[1], txt = ref[2];
+          const _an = 4.2 + doc.getTextWidth(txt) + 5;
+          if(_cx + _an > mg + _anchoUtil){ _cx = mg; _filaRef++; }
+          const _ry = y + _filaRef*3.6;
           doc.setFillColor(rgb[0],rgb[1],rgb[2]);
-          if(tipo==='tri') doc.triangle(cx-0.9, y+1.9, cx+0.9, y+1.9, cx, y+0.3, 'F');
-          else if(tipo==='rombo'){ doc.triangle(cx-0.9,y+1.1,cx,y+0.2,cx+0.9,y+1.1,'F');
-                                   doc.triangle(cx-0.9,y+1.1,cx,y+2.0,cx+0.9,y+1.1,'F'); }
-          else if(tipo==='punto') doc.circle(cx, y+1.1, 0.8, 'F');
-          else doc.rect(cx-1.6, y+0.4, 3.2, 1.6, 'F');
-          doc.setFont('helvetica','normal'); doc.setFontSize(5.8); doc.setTextColor(100,110,120);
-          doc.text(txt, cx+2.6, y+1.8);
-          return cx + 2.6 + doc.getTextWidth(txt) + 4.5;
-        };
-        let _cx = mg+22;
-        _cx = _ref('barra',[26,74,58],'sueño',_cx);
-        _cx = _ref('barra',[167,196,183],'latencia',_cx);
-        _cx = _ref('barra',[203,213,225],'en cama despierto/a',_cx);
-        _cx = _ref('barra',[126,200,164],'siesta',_cx);
-        _cx = _ref('barra',[148,163,184],'pantallas',_cx);
-        _cx = _ref('barra',[194,84,125],'menstruación',_cx);
-        _cx = _ref('tri',[21,128,61],'ejercicio',_cx);
-        _cx = _ref('punto',[120,53,15],'cafeína',_cx);
-        _cx = _ref('rombo',[136,19,55],'alcohol',_cx);
-        y += 4.5;
+          if(tipo==='tri') doc.triangle(_cx, _ry+1.9, _cx+1.8, _ry+1.9, _cx+0.9, _ry+0.3, 'F');
+          else if(tipo==='rombo'){ doc.triangle(_cx,_ry+1.1,_cx+0.9,_ry+0.2,_cx+1.8,_ry+1.1,'F');
+                                   doc.triangle(_cx,_ry+1.1,_cx+0.9,_ry+2.0,_cx+1.8,_ry+1.1,'F'); }
+          else if(tipo==='punto') doc.circle(_cx+0.9, _ry+1.1, 0.8, 'F');
+          else if(tipo==='fondo'){ doc.rect(_cx, _ry+0.3, 3.2, 1.8, 'F');
+                                   doc.setDrawColor(203,213,225); doc.setLineWidth(0.15);
+                                   doc.rect(_cx, _ry+0.3, 3.2, 1.8); }
+          else doc.rect(_cx, _ry+0.5, 3.2, 1.5, 'F');
+          doc.setTextColor(90,100,110);
+          doc.text(txt, _cx + 4.2, _ry + 1.9);
+          _cx += _an;
+        });
+        y += (_filaRef+1)*3.6 + 1.5;
         if(_prom && (_prom.mBed || _prom.mUp)){
           doc.setFont('helvetica','normal'); doc.setFontSize(7.2); doc.setTextColor(90,100,110);
           doc.text('Líneas punteadas: hora promedio de acostarse ('+(_prom.mBed||'—')+
@@ -30133,188 +30220,23 @@ function exportPatientPDF(){ return exportInformeParaProfesional(); }
 // impresión del navegador (había que elegir "Guardar como PDF" a mano).
 // Escalas ordenadas de más a menos alterada, fechas DD/MM/AA, tipografía
 // compacta para aprovechar la hoja.
+// ── El informe del profesional es EL MISMO informe ──────────────────
+//
+// Acá vivía un segundo generador de PDF de 15.700 caracteres: otro
+// encabezado, otra tabla de escalas, sin actograma, sin el bloque de
+// orientación y sin el logo. El profesional y el paciente podían llegar
+// a la misma consulta con dos papeles distintos del mismo registro.
+//
+// Ahora es una llamada. Lo que se arregle en el informe se arregla una
+// vez, y las dos caras de la app dicen lo mismo por construcción.
+//
+// Va en modo 'completo': el profesional sí va a leer todas las escalas
+// y el detalle, que es justo lo que el resumido recorta para el
+// paciente.
 async function exportDoctorPDF(){
-  try{
-    const u=S.viewData;
-    if(!u||!u.email){ toast('Abrí primero la ficha de un paciente'); return; }
-    if(!window.jspdf||!window.jspdf.jsPDF){ toast('El generador de PDF no cargó. Recargá la página.'); return; }
-    toast('Generando informe…');
-    const email=u.email;
-    const recs = (S.viewRecs && S.viewRecs.length) ? S.viewRecs
-      : await db.get('evaluations?patient_email=eq.'+encodeURIComponent(email)+'&order=created_at.asc&select=*').catch(()=>[]);
-    const diary = await db.get('sleep_diary?patient_email=eq.'+encodeURIComponent(email)+'&order=diary_date.desc&limit=60&select=*').catch(()=>[]);
-    const cutoff=new Date(); cutoff.setDate(cutoff.getDate()-30);
-    const d30=(diary||[]).filter(e=>new Date(e.diary_date)>=cutoff);
-    const score=d30.length>=3?calcSleepScore(d30):null;
-    const met=d30.length>=3?computeDiaryMetrics(d30):null;
-    let reg=null; try{ reg=d30.length>=3?computeSleepRegularity(d30):null; }catch(_){}
-    const fmtD=d=>{ const x=new Date(d); const p=n=>String(n).padStart(2,'0'); return p(x.getDate())+'/'+p(x.getMonth()+1)+'/'+String(x.getFullYear()).slice(-2); };
-    const byScale={};
-    (recs||[]).forEach(r=>{ (byScale[r.scale_id]=byScale[r.scale_id]||[]).push(r); });
-    const items=[];
-    Object.keys(byScale).forEach(sid=>{
-      const sc=SCALES.find(s=>s.id===sid); if(!sc||!sc.interp) return;
-      const hist=byScale[sid].slice().sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
-      const last=hist[hist.length-1], prev=hist.length>1?hist[hist.length-2]:null;
-      const i=sc.interp(last.score)||{l:'—',c:'#444',bg:'#fff'};
-      const patho=!!(i.bg&&/^(#fee|#fef2)/i.test(i.bg));
-      const warn=!!(i.bg&&/^(#fef3c7|#ffedd5|#fef9c3)/i.test(i.bg));
-      const thr=ALERT_THR[sid];
-      const mx=last.max_score||sc.max||1;
-      const sev = thr ? (last.score-thr.score)/mx : (patho?0.5:warn?0.2:-1);
-      items.push({sc,last,prev,i,patho,warn,sev});
-    });
-    items.sort((a,b)=>{
-      const ra=a.patho?0:a.warn?1:2, rb=b.patho?0:b.warn?1:2;
-      if(ra!==rb) return ra-rb;
-      return (b.sev||0)-(a.sev||0);
-    });
-    let tagsTxt=''; try{ const st=resolvePatientTags(u, recs||[], u&&u.email); tagsTxt=(st.resolved||[]).map(t=>(PATHOLOGY_TAGS[t]||{label:t}).label).join(' · '); }catch(_){}
-    const dob=u.dob?new Date(u.dob):null;
-    const age=dob?Math.floor((Date.now()-dob)/31557600000):null;
-    const imc=(u.weight_kg&&u.height_cm)?(u.weight_kg/((u.height_cm/100)**2)).toFixed(1):null;
-    const pname=(((u.name||'')+' '+(u.lname||'')).trim())||email;
-    const drName=((S.user&&S.user.name)?((S.user.gender==='Femenino'?'Dra. ':'Dr. ')+S.user.name+' '+(S.user.lname||''))+(S.user.mat?' · '+S.user.mat:''):'');
-    const note=localStorage.getItem('dm_note_'+email)||localStorage.getItem('dm_dr_notes_'+email)||'';
-    const concord=(document.getElementById('dr-quality-concord')||{}).textContent||'';
-    const jsPDF=window.jspdf.jsPDF;
-    const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
-    const W=210,Hh=297,mg=13,cw=W-mg*2;
-    const rgb=hex=>{ if(!hex||hex[0]!=='#') return [60,60,60]; return [parseInt(hex.slice(1,3),16),parseInt(hex.slice(3,5),16),parseInt(hex.slice(5,7),16)]; };
-    let y=0;
-    const nl=(n)=>{ if(y>Hh-16-(n||6)){ doc.addPage(); y=mg+4; } };
-    const h2=(txt)=>{ nl(14); y+=3.5; doc.setTextColor(26,74,58); doc.setFont('helvetica','bold'); doc.setFontSize(7.5);
-      doc.text(String(txt).toUpperCase(),mg,y); y+=1.2; doc.setDrawColor(215,229,223); doc.setLineWidth(0.4); doc.line(mg,y,W-mg,y); y+=4.2; };
-    doc.setFillColor(26,74,58); doc.roundedRect(mg,10,cw,17,2,2,'F');
-    doc.setTextColor(255,255,255); doc.setFont('helvetica','bold'); doc.setFontSize(11.5);
-    doc.text('Dormetria - Informe clinico',mg+4,17.5);
-    doc.setFont('helvetica','normal'); doc.setFontSize(6.5); doc.setTextColor(185,217,205);
-    doc.text((drName?drName+' · ':'')+'generado el '+fmtD(new Date()),mg+4,22.5);
-    doc.setTextColor(255,255,255); doc.setFont('helvetica','bold'); doc.setFontSize(9.5);
-    doc.text(pname,W-mg-4,17,{align:'right'});
-    doc.setFont('helvetica','normal'); doc.setFontSize(6.5); doc.setTextColor(207,230,221);
-    doc.text([(age!=null?age+' años':null),(u.sex||null),(imc?'IMC '+imc:null)].filter(Boolean).join(' · '),W-mg-4,21,{align:'right'});
-    doc.text(email,W-mg-4,24.5,{align:'right'});
-    y=32;
-    if(tagsTxt){
-      let x=mg; doc.setFontSize(6.5);
-      tagsTxt.split(' · ').forEach(t=>{
-        const w=doc.getTextWidth(t)+6;
-        doc.setFillColor(238,244,241); doc.roundedRect(x,y-3.4,w,4.8,1.6,1.6,'F');
-        doc.setTextColor(26,74,58); doc.setFont('helvetica','bold'); doc.text(t,x+3,y);
-        x+=w+2.5;
-      });
-      y+=5;
-    }
-    const antec=[];
-    if(u.pathologies&&u.pathologies.length) antec.push('Antecedentes: '+(Array.isArray(u.pathologies)?u.pathologies:[u.pathologies]).join(', '));
-    if(u.medications) antec.push('Medicación habitual: '+u.medications);
-    if(antec.length){ doc.setFont('helvetica','normal'); doc.setFontSize(6.5); doc.setTextColor(110,110,110);
-      doc.splitTextToSize(antec.join(' — '),cw).forEach(ln=>{ doc.text(ln,mg,y); y+=3.2; }); }
-    if(items.length){
-      h2('Escalas clínicas — ordenadas de más a menos alterada');
-      const C=[mg+1.5, mg+74, mg+96, mg+142, mg+161];
-      doc.setFillColor(238,244,241); doc.rect(mg,y-3.4,cw,5,'F');
-      doc.setTextColor(26,74,58); doc.setFont('helvetica','bold'); doc.setFontSize(6);
-      doc.text('ESCALA',C[0],y); doc.text('RESULTADO',C[1],y); doc.text('INTERPRETACIÓN',C[2],y);
-      doc.text('FECHA',C[3],y); doc.text('PREVIA · Δ',C[4],y);
-      y+=5;
-      items.forEach(it=>{
-        nl(8);
-        if(it.patho){ doc.setFillColor(253,240,240); doc.rect(mg,y-3.2,cw,5,'F'); }
-        else if(it.warn){ doc.setFillColor(254,249,236); doc.rect(mg,y-3.2,cw,5,'F'); }
-        doc.setFont('helvetica','normal'); doc.setFontSize(6.8); doc.setTextColor(22,22,22);
-        doc.text(String(it.sc.name||'').substring(0,44),C[0],y);
-        const col=rgb(it.i.c);
-        doc.setFont('helvetica','bold'); doc.setTextColor(col[0],col[1],col[2]);
-        doc.text(it.last.score+'/'+(it.last.max_score||it.sc.max||'-'),C[1],y);
-        doc.setFont('helvetica','normal'); doc.text(String(it.i.l||'').substring(0,28),C[2],y);
-        doc.setTextColor(22,22,22); doc.text(fmtD(it.last.created_at),C[3],y);
-        doc.setTextColor(110,110,110);
-        const d=it.prev?(it.last.score-it.prev.score):null;
-        doc.text(it.prev?(it.prev.score+' ('+fmtD(it.prev.created_at)+') '+(d>0?'+':'')+d):'—',C[4],y);
-        y+=5;
-      });
-    }
-    if(score||met){
-      h2('Diario de sueño — últimos 30 días'+(met?' ('+met.n+' noches)':''));
-      const yTop=y;
-      if(score){
-        const bg=rgb(score.bg||'#f5f5f0'), fg=rgb(score.color||'#333');
-        doc.setFillColor(bg[0],bg[1],bg[2]); doc.roundedRect(mg,y-3.5,50,13,1.8,1.8,'F');
-        doc.setTextColor(fg[0],fg[1],fg[2]); doc.setFont('helvetica','bold'); doc.setFontSize(15);
-        doc.text(String(score.total),mg+3,y+3.5);
-        doc.setFontSize(7.5); doc.text('/100 · '+score.label,mg+15,y+3.5);
-        doc.setFont('helvetica','normal'); doc.setFontSize(5.3); doc.setTextColor(110,110,110);
-        doc.text('Score: cantidad + fragmentación + regularidad',mg+3,y+7.6);
-      }
-      const col1=[], col2=[];
-      if(met){
-        col1.push(['TST promedio',met.fmtDur(met.avgTotal)]);
-        col1.push(['TIB promedio',met.fmtDur(met.avgTIB)]);
-        if(met.sleepEfficiency!=null) col1.push(['Eficiencia',met.sleepEfficiency+' %']);
-        if(met.avgLatency!=null) col1.push(['Latencia promedio',met.fmtMin(met.avgLatency)]);
-        if(met.avgAwakDur!=null) col1.push(['Despertares (dur. media)',met.fmtMin(met.avgAwakDur)]);
-        if(met.avgBed!=null) col2.push(['Acostarse (promedio)',met.fmtClock(met.avgBed)]);
-        if(met.avgWake!=null) col2.push(['Levantarse (promedio)',met.fmtClock(met.avgWake)]);
-        if(met.socialJetLag!=null) col2.push(['Jet lag social',met.socialJetLag+' min']);
-        if(met.under7Pct!=null) col2.push(['Noches con <7h',met.under7Pct+' %']);
-      }
-      if(reg){
-        if(reg.score!=null) col2.push(['Score de regularidad',reg.score+' %']);
-        if(reg.sd_midpoint_min!=null) col2.push(['SD del punto medio',reg.sd_midpoint_min+' min']);
-        if(reg.sri!=null) col2.push(['SRI (Phillips)',String(reg.sri)]);
-      }
-      const drawCol=(rows,x0,x1,yy)=>{
-        doc.setFontSize(6.6);
-        rows.forEach(a=>{
-          doc.setFont('helvetica','normal'); doc.setTextColor(110,110,110); doc.text(String(a[0]),x0,yy);
-          doc.setFont('helvetica','bold'); doc.setTextColor(22,22,22); doc.text(String(a[1]),x1,yy,{align:'right'});
-          doc.setDrawColor(230,230,224); doc.setLineWidth(0.2); doc.line(x0,yy+1.1,x1,yy+1.1);
-          yy+=4.4;
-        });
-        return yy;
-      };
-      const yA=drawCol(col1,mg+55,mg+117,yTop);
-      const yB=drawCol(col2,mg+123,W-mg,yTop);
-      y=Math.max(yA,yB,yTop+14)+1;
-      if(concord){
-        doc.setFont('helvetica','italic'); doc.setFontSize(6.2); doc.setTextColor(110,110,110);
-        doc.splitTextToSize(concord,cw).forEach(ln=>{ nl(6); doc.text(ln,mg,y); y+=3; });
-      }
-    }
-    const img=k=>{ try{ return S.charts[k]&&S.charts[k].canvas?S.charts[k].canvas.toDataURL('image/png'):null; }catch(_){ return null; } };
-    const addImg=(data,title)=>{
-      if(!data) return;
-      try{
-        const p=doc.getImageProperties(data);
-        const wmm=cw, hmm=Math.min(p.height*wmm/p.width, 145);
-        nl(hmm+12); h2(title);
-        doc.addImage(data,'PNG',mg,y,wmm,hmm); y+=hmm+2;
-      }catch(_){}
-    };
-    addImg(img('dp-dr'),'Pilares del sueño, calidad y energía reportadas');
-    addImg(img('dr-acto'),'Actograma');
-    if(!img('dp-dr')&&!img('dr-acto')){
-      nl(8); doc.setFont('helvetica','italic'); doc.setFontSize(6.2); doc.setTextColor(140,140,140);
-      doc.text('Para incluir el actograma y los pilares, abrí la pestaña "Diario sueño" antes de exportar.',mg,y); y+=4;
-    }
-    if(note&&note.trim()){
-      h2('Notas clínicas');
-      doc.setFont('helvetica','normal'); doc.setFontSize(6.8); doc.setTextColor(22,22,22);
-      doc.splitTextToSize(note.trim(),cw).forEach(ln=>{ nl(6); doc.text(ln,mg,y); y+=3.4; });
-    }
-    const pages=doc.getNumberOfPages();
-    for(let p=1;p<=pages;p++){
-      doc.setPage(p);
-      doc.setFont('helvetica','normal'); doc.setFontSize(5.5); doc.setTextColor(140,140,140);
-      doc.text('Dormetria · documento confidencial · apoyo clínico, no reemplaza el juicio profesional',mg,Hh-7);
-      doc.text('Pág. '+p+'/'+pages,W-mg,Hh-7,{align:'right'});
-    }
-    const safe=pname.replace(/[^a-zA-Z0-9 ]/g,'').replace(/\s+/g,'_');
-    doc.save('Dormetria_'+safe+'_'+fmtD(new Date()).replace(/\//g,'-')+'.pdf');
-    toast('Informe descargado');
-  }catch(e){ console.error('[exportDoctorPDF]',e); toast('No se pudo generar el informe: '+(e&&e.message||'')); }
+  const u = S.viewData;
+  if(!u || !u.email){ toast('Abrí primero la ficha de un paciente'); return; }
+  return exportInformeParaProfesional('completo', { u: u, recs: S.viewRecs });
 }
 
 

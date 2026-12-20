@@ -80,9 +80,11 @@ r.ok(/_guardado === true\)\s*\n?\s*\?/.test(fn),
      'el texto se elige según _guardado');
 r.ok(/El registro NO se guard/.test(fn),
      '  dice que NO se guardó cuando no se guardó');
-r.ok(/El registro no se intent/.test(fn),
-     '  y distingue "falló" de "ni se intentó", que son problemas distintos');
-r.ok(/esto es un error nuestro/.test(fn),
+r.ok(/El error ocurri\\u00f3 antes de que se intentara guardar/.test(fn),
+     '  y distingue "falló" de "el error fue antes de intentarlo"');
+r.ok(/No se guard\\u00f3 porque no hay sesi\\u00f3n iniciada/.test(fn),
+     '  y el caso sin sesión tiene su propio texto, no uno que los mezcla');
+r.ok(/la falla es nuestra|La falla es nuestra/.test(fn),
      '  sin echarle la culpa al paciente en el caso que es culpa de la app');
 
 // ── 4 · La pantalla normal también lo dice ───────────────────────────
