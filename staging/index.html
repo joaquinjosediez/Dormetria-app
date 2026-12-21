@@ -32,7 +32,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer crossorigin="anonymous" onerror="window._chartFailed=true"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js" defer crossorigin="anonymous" onerror="console.warn('chartjs-adapter no cargó')"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3/dist/chartjs-plugin-annotation.min.js" defer crossorigin="anonymous"></script>
-<link rel="stylesheet" href="css/styles.css?v=stg320-2b39cf81">
+<link rel="stylesheet" href="css/styles.css?v=stg321-2b39cf81">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -1397,13 +1397,14 @@
 
 <!-- Modularización (paso 1): helpers de métricas de sueño en archivo aparte.
      Debe cargar ANTES del script principal para que sus funciones existan. -->
-<script src="js/dormetria-sleep-metrics.js?v=stg320-e49c20eb"></script>
-<script src="js/dormetria-motor-orientacion.js?v=stg320-b71206d1"></script>
-<script src="js/dormetria-summary-nuevo.js?v=stg320-e82cc1d4"></script>
-<script src="js/dormetria-render-resumen.js?v=stg320-6d21577d"></script>
-<script src="js/dormetria-tcci.js?v=stg320-a72b2624"></script>
-<script src="js/dormetria-tabla-orden.js?v=stg320-634bff20"></script>
-<script src="js/dormetria-motor-sugerencias.js?v=stg320-f660c354"></script>
+<script src="js/dormetria-sleep-metrics.js?v=stg321-e49c20eb"></script>
+<script src="js/dormetria-motor-orientacion.js?v=stg321-b71206d1"></script>
+<script src="js/dormetria-summary-nuevo.js?v=stg321-e82cc1d4"></script>
+<script src="js/dormetria-render-resumen.js?v=stg321-6d21577d"></script>
+<script src="js/dormetria-tcci.js?v=stg321-a72b2624"></script>
+<script src="js/dormetria-tabla-orden.js?v=stg321-634bff20"></script>
+<script src="js/dormetria-motor-sugerencias.js?v=stg321-f660c354"></script>
+<script src="js/dormetria-ubicacion.js?v=stg321-ea061b8a"></script>
 <script>
 
 // Detect file:// protocol - CDN scripts won't load, show helpful message
@@ -1422,7 +1423,7 @@ if(window.location.protocol === 'file:'){
 
 // v20260520-final
 const SU='https://sojvsbwpqdwjuvezdhby.supabase.co';
-const APP_VERSION='stg320';
+const APP_VERSION='stg321';
 
 // BANNER DE STAGING. Esta copia apunta al MISMO proyecto de Supabase
 // que produccion: lo que se guarde aca toca datos de pacientes reales.
@@ -14916,6 +14917,19 @@ function renderMiPerfilEdit(card){
    +inp('mp-dob','Fecha de nacimiento',u.dob,'date')
    +sel('mp-sex','Sexo biológico',u.sex,[['','—'],['M','Masculino'],['F','Femenino']])
    +sel('mp-country','País',u.country,DM_NACIONALIDADES.map(function(x){return [x,x];}))
+   // CIUDAD. No es un dato administrativo: es lo que permite calcular el
+   // amanecer y dibujar la capa de luz del actograma. Con el pais no
+   // alcanza — Argentina va de 22°S a 55°S y en el solsticio la
+   // diferencia entre Jujuy y Ushuaia pasa de tres horas de luz.
+   //
+   // Lista cerrada a proposito: si la ciudad no esta, no se adivina y el
+   // actograma queda como estaba. Ver js/dormetria-ubicacion.js.
+   +sel('mp-city','Ciudad',u.city,
+        [['','Prefiero no decirlo']].concat(
+          (typeof dmCiudades==='function'?dmCiudades():[]).map(function(c){ return [c[0],c[0]]; })))
+   +'<div style="font-size:11.5px;color:rgba(244,239,229,.62);margin:-7px 0 12px;line-height:1.45">'
+   +'Se usa para calcular tu amanecer y atardecer reales y dibujarlos en el actograma. '
+   +'Si no la ponés, el actograma funciona igual, sin esa capa.</div>'
    +'<div style="margin-bottom:12px"><label style="font-size:12px;color:rgba(244,239,229,.82);display:block;margin-bottom:5px">Ocupación</label>'
    +'<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:7px">'
    + DM_OCUPACIONES.map(function(o){
@@ -14998,6 +15012,7 @@ async function saveMiPerfil(btn){
     dob:(g('mp-dob')&&g('mp-dob').value)||S.user.dob,
     sex:(g('mp-sex')&&g('mp-sex').value)||null,
     country:(g('mp-country')&&g('mp-country').value)||null,
+    city:(g('mp-city')&&g('mp-city').value)||null,
     activity_type:(g('mp-occupation')&&g('mp-occupation').value.trim())||null,
     height_cm:parseFloat(g('mp-height')&&g('mp-height').value)||null,
     weight_kg:parseFloat(g('mp-weight')&&g('mp-weight').value)||null,
@@ -15327,6 +15342,7 @@ async function showDiaryTab_(tab){
         <div class="dm-acto-caja">
           <div id="pat-acto-inner"><canvas id="diary-chart-actogram" aria-label="Actograma" style="min-width:340px"></canvas></div>
           <div id="pat-acto-regla" style="position:sticky;bottom:0;background:#fff;padding-top:2px"></div>
+          <div id="pat-acto-ciudad"></div>
         </div>
         <div class="dm-refs">
           <span><i style="background:#1a4a3a"></i>Sueño nocturno</span>
@@ -15364,6 +15380,9 @@ async function showDiaryTab_(tab){
         // los promedios se distinguen por el color, no se esconden.
         const sorted=[...entries].filter(e=>e.bedtime && e.wake_time).sort((a,b)=>a.diary_date>b.diary_date?1:-1);
         const actoLabels=sorted.map(e=>dmFilaActograma(e.diary_date));
+        // La sugerencia de la ciudad va debajo de ESTE actograma, que es
+        // donde se ve para que sirve.
+        try{ if(typeof dmSugerirCiudad==='function') setTimeout(function(){ dmSugerirCiudad('pat-acto-ciudad'); }, 60); }catch(_){}
         const weekendRows=sorted.map((e,i)=>{const d=new Date(e.diary_date+'T12:00:00');const isFreeDay=e.day_type==='free';const isWeekend=d.getDay()===0||d.getDay()===6;return(isFreeDay||isWeekend)?i:null;}).filter(i=>i!==null);
         // Noches con período menstrual (marcador en notes)
         const periodNights=sorted.map((e,i)=>dmEsPeriodo(e)?i:null).filter(i=>i!==null);
@@ -17511,6 +17530,53 @@ function toggleHomeBanner(){
 // Ir al historial del test de alerta. Vive en una funcion porque lo
 // llaman dos botones y antes cada uno lo hacia a su manera, con las
 // tres llamadas sueltas y en distinto orden.
+// ── Sugerir la ciudad, donde se nota para qué sirve ───────────
+//
+// Debajo del actograma, no en el perfil: ahí el beneficio es visible.
+// Pedir un dato en el formulario, sin que se vea para qué, es como se
+// juntan campos que nadie completa.
+//
+// Se puede posponer y queda pospuesto. Un aviso que vuelve todos los
+// días deja de leerse a la semana.
+function dmSugerirCiudad(idDestino){
+  try{
+    var el = document.getElementById(idDestino || 'pat-acto-ciudad');
+    if(!el) return;
+    el.innerHTML = '';
+    if(typeof dmHayCapaDeLuz !== 'function') return;
+    if(dmHayCapaDeLuz(S.user)) return;                 // ya la tiene
+    var k = 'dm_ciudad_pospuesta_' + ((S.user && S.user.email) || '');
+    try{
+      var hasta = parseInt(localStorage.getItem(k) || '0', 10);
+      if(hasta && Date.now() < hasta) return;
+    }catch(_){}
+    el.innerHTML =
+      '<div style="background:rgba(200,169,110,.12);border:1px solid rgba(200,169,110,.4);'+
+      'border-radius:11px;padding:11px 13px;margin-top:10px;font-size:12.5px;line-height:1.5;color:var(--label)">'+
+      '<b>Agreg\u00e1 tu ciudad y el actograma te muestra tus horas de luz.</b> '+
+      'Con la ciudad se calculan tu amanecer y tu atardecer reales \u2014 cambian todas las semanas \u2014 '+
+      'y se dibujan detr\u00e1s de tus noches. Sin ella, el actograma funciona igual, sin esa capa.'+
+      '<div style="display:flex;gap:8px;margin-top:9px">'+
+      '<button onclick="openMiPerfil()" style="flex:1;padding:8px;border:none;border-radius:9px;'+
+      'background:#1a4a3a;color:#fff;font-size:12.5px;font-weight:600;cursor:pointer">Agregarla</button>'+
+      '<button onclick="dmPosponerCiudad()" style="flex:1;padding:8px;border:1px solid rgba(0,0,0,.12);'+
+      'border-radius:9px;background:transparent;color:var(--label-2);font-size:12.5px;cursor:pointer">Ahora no</button>'+
+      '</div></div>';
+  }catch(e){ console.warn('[ciudad]', (e&&e.message)||e); }
+}
+function dmPosponerCiudad(){
+  try{
+    // Treinta días. No para siempre: el dato sigue sirviendo y la
+    // persona puede haber dicho que no un día apurada.
+    localStorage.setItem('dm_ciudad_pospuesta_' + ((S.user && S.user.email) || ''),
+                         String(Date.now() + 30*86400000));
+    var el = document.getElementById('pat-acto-ciudad');
+    if(el) el.innerHTML = '';
+  }catch(_){}
+}
+window.dmSugerirCiudad  = dmSugerirCiudad;
+window.dmPosponerCiudad = dmPosponerCiudad;
+
 function dmVerRegistrosPvt(){
   try{
     if(typeof navTo==='function') navTo('pvt');            // primero la pantalla
