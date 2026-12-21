@@ -158,4 +158,36 @@ const bloqueDoc = app.slice(app.indexOf('function dmZonaDoctorHtml'),
 assert.ok(!/dmZonaDesdeUbicacion|dmUbicacionNavegador/.test(bloqueDoc),
   'al profesional se le ofrece usar SU ubicación para la ficha del paciente');
 
+
+// ── 8. Nada de la capa de luz se ofrece sin el dibujo ───────────────
+//
+// Esto ya pasó: el actograma nuevo quedó limitado a staging y TODO lo
+// que pide la provincia se publicó en producción. Un paciente real leía
+// "agregá tu provincia y el actograma te muestra tus horas de luz", la
+// cargaba, y el actograma quedaba igual. Pedir un dato prometiendo un
+// efecto que no ocurre es la falla que más veces se repitió acá.
+assert.ok(/function dmCapaDeLuzDisponible/.test(app), 'falta la compuerta única');
+[
+  ['dmActoPreview',    'el dibujo'],
+  ['dmSugerirCiudad',  'la tarjeta que le pide la provincia al paciente'],
+  ['dmZonaDoctorHtml', 'el selector del profesional']
+].forEach(function(par){
+  const i = app.indexOf('function ' + par[0]);
+  assert.ok(i > -1, 'no está ' + par[0]);
+  assert.ok(/dmCapaDeLuzDisponible\(\)/.test(app.slice(i, i + 900)),
+    par[1] + ' se muestra sin que el dibujo esté publicado');
+});
+// Y el campo de Mi perfil también.
+assert.ok(/dmCapaDeLuzDisponible\(\)\s*\n?\s*\?\s*sel\('mp-provincia'/.test(app),
+  'el campo de provincia de Mi perfil no está detrás de la compuerta');
+
+// ── 9. Guardar el perfil no puede borrar la provincia ───────────────
+// Con el campo fuera de pantalla, leerlo da null, y null no es "no lo
+// cambió": es borrar lo que la persona tenía, cada vez que guarda
+// cualquier otra cosa del perfil.
+assert.ok(!/provincia:\(g\('mp-provincia'\)&&g\('mp-provincia'\)\.value\)\|\|null/.test(app),
+  'saveMiPerfil escribe provincia:null cuando el campo no está en pantalla');
+assert.ok(/\.\.\.\(g\('mp-provincia'\) \? \{ provincia:/.test(app),
+  'saveMiPerfil debería omitir la provincia cuando el campo no existe');
+
 console.log('OK 112 — provincia: el huso propone, la ubicación se resuelve local, nadie guarda sin confirmar');

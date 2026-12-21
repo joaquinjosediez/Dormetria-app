@@ -32,7 +32,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer crossorigin="anonymous" onerror="window._chartFailed=true"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js" defer crossorigin="anonymous" onerror="console.warn('chartjs-adapter no cargó')"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3/dist/chartjs-plugin-annotation.min.js" defer crossorigin="anonymous"></script>
-<link rel="stylesheet" href="css/styles.css?v=stg325-2b39cf81">
+<link rel="stylesheet" href="css/styles.css?v=stg326-2b39cf81">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -1397,15 +1397,15 @@
 
 <!-- Modularización (paso 1): helpers de métricas de sueño en archivo aparte.
      Debe cargar ANTES del script principal para que sus funciones existan. -->
-<script src="js/dormetria-sleep-metrics.js?v=stg325-e49c20eb"></script>
-<script src="js/dormetria-motor-orientacion.js?v=stg325-b71206d1"></script>
-<script src="js/dormetria-summary-nuevo.js?v=stg325-e82cc1d4"></script>
-<script src="js/dormetria-render-resumen.js?v=stg325-6d21577d"></script>
-<script src="js/dormetria-tcci.js?v=stg325-a72b2624"></script>
-<script src="js/dormetria-tabla-orden.js?v=stg325-634bff20"></script>
-<script src="js/dormetria-motor-sugerencias.js?v=stg325-f660c354"></script>
-<script src="js/dormetria-ubicacion.js?v=stg325-4b60629c"></script>
-<script src="js/dormetria-actograma.js?v=stg325-c69b1f69"></script>
+<script src="js/dormetria-sleep-metrics.js?v=stg326-e49c20eb"></script>
+<script src="js/dormetria-motor-orientacion.js?v=stg326-b71206d1"></script>
+<script src="js/dormetria-summary-nuevo.js?v=stg326-e82cc1d4"></script>
+<script src="js/dormetria-render-resumen.js?v=stg326-6d21577d"></script>
+<script src="js/dormetria-tcci.js?v=stg326-a72b2624"></script>
+<script src="js/dormetria-tabla-orden.js?v=stg326-634bff20"></script>
+<script src="js/dormetria-motor-sugerencias.js?v=stg326-f660c354"></script>
+<script src="js/dormetria-ubicacion.js?v=stg326-4b60629c"></script>
+<script src="js/dormetria-actograma.js?v=stg326-c69b1f69"></script>
 <script>
 
 // Detect file:// protocol - CDN scripts won't load, show helpful message
@@ -1424,7 +1424,7 @@ if(window.location.protocol === 'file:'){
 
 // v20260520-final
 const SU='https://sojvsbwpqdwjuvezdhby.supabase.co';
-const APP_VERSION='stg325';
+const APP_VERSION='stg326';
 
 // BANNER DE STAGING. Esta copia apunta al MISMO proyecto de Supabase
 // que produccion: lo que se guarde aca toca datos de pacientes reales.
@@ -14924,12 +14924,14 @@ function renderMiPerfilEdit(card){
    //
    // Lista cerrada a proposito: si la zona no esta, no se adivina y el
    // actograma queda como estaba. Ver js/dormetria-ubicacion.js.
-   +sel('mp-provincia','Provincia o zona',u.provincia,
-        [['','Prefiero no decirlo']].concat(
-          (typeof dmZonas==='function'?dmZonas():[]).map(function(z){ return [z[0],z[0]]; })))
-   +'<div style="font-size:11.5px;color:rgba(244,239,229,.62);margin:-7px 0 12px;line-height:1.45">'
-   +'Se usa para calcular tu amanecer y atardecer reales y dibujarlos en el actograma. '
-   +'Si no la ponés, el actograma funciona igual, sin esa capa.</div>'
+   +(dmCapaDeLuzDisponible()
+     ? sel('mp-provincia','Provincia o zona',u.provincia,
+           [['','Prefiero no decirlo']].concat(
+             (typeof dmZonas==='function'?dmZonas():[]).map(function(z){ return [z[0],z[0]]; })))
+       +'<div style="font-size:11.5px;color:rgba(244,239,229,.62);margin:-7px 0 12px;line-height:1.45">'
+       +'Se usa para calcular tu amanecer y atardecer reales y dibujarlos en el actograma. '
+       +'Si no la ponés, el actograma funciona igual, sin esa capa.</div>'
+     : '')
    +'<div style="margin-bottom:12px"><label style="font-size:12px;color:rgba(244,239,229,.82);display:block;margin-bottom:5px">Ocupación</label>'
    +'<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:7px">'
    + DM_OCUPACIONES.map(function(o){
@@ -15012,7 +15014,6 @@ async function saveMiPerfil(btn){
     dob:(g('mp-dob')&&g('mp-dob').value)||S.user.dob,
     sex:(g('mp-sex')&&g('mp-sex').value)||null,
     country:(g('mp-country')&&g('mp-country').value)||null,
-    provincia:(g('mp-provincia')&&g('mp-provincia').value)||null,
     activity_type:(g('mp-occupation')&&g('mp-occupation').value.trim())||null,
     height_cm:parseFloat(g('mp-height')&&g('mp-height').value)||null,
     weight_kg:parseFloat(g('mp-weight')&&g('mp-weight').value)||null,
@@ -15022,6 +15023,11 @@ async function saveMiPerfil(btn){
     medical_history:(g('mp-history')&&g('mp-history').value.trim())||null,
     alcohol:(g('mp-alcohol')&&g('mp-alcohol').value)||null,
     tobacco:(g('mp-tobacco')&&g('mp-tobacco').value)||null,
+    // La provincia se agrega SOLO si el campo está en pantalla. Leerlo
+    // cuando no existe daba `null`, y eso no es "no lo cambió": es
+    // borrar la provincia que la persona ya tenía cargada, cada vez que
+    // guarda cualquier otra cosa del perfil.
+    ...(g('mp-provincia') ? { provincia: g('mp-provincia').value || null } : {}),
     physical_activity:(g('mp-activity')&&g('mp-activity').value)||null,
     activity_type:(g('mp-acttype')&&g('mp-acttype').value)||null,
     work_schedule:(g('mp-worksched')&&g('mp-worksched').value)||null,
@@ -17550,6 +17556,9 @@ function dmSugerirCiudad(idDestino){
     var el = document.getElementById(idDestino || 'pat-acto-ciudad');
     if(!el) return;
     el.innerHTML = '';
+    // Sin el dibujo publicado, pedir el dato seria prometer algo que
+    // no pasa. Ver dmCapaDeLuzDisponible.
+    if(!dmCapaDeLuzDisponible()) return;
     if(typeof dmHayCapaDeLuz !== 'function') return;
     if(dmHayCapaDeLuz(S.user)) return;                 // ya la tiene
     var k = 'dm_zona_pospuesta_' + ((S.user && S.user.email) || '');
@@ -17695,6 +17704,7 @@ async function dmGuardarZona(nombre){
 // escribe un dato falso es peor que no tener botón.
 function dmZonaDoctorHtml(paciente){
   try{
+    if(!dmCapaDeLuzDisponible()) return '';
     if(typeof dmZonas !== 'function') return '';
     var p = paciente || {};
     var actual = (typeof dmZona === 'function' && dmZona(p.provincia)) || null;
@@ -17789,6 +17799,23 @@ window.dmPosponerCiudad = dmPosponerCiudad;
 // se imprime sin gastar tinta ni tapar las barras con un fondo negro.
 // Es una preferencia de quien mira, no del paciente: el profesional la
 // apaga una vez y queda apagada para todos sus pacientes.
+// ── UNA sola compuerta para todo lo de la capa de luz ────────────
+//
+// Esto existía mal: el actograma nuevo estaba limitado a staging, pero
+// todo lo que pide la provincia —la tarjeta del paciente, el botón de
+// ubicación, el selector del profesional, el campo de Mi perfil— se
+// publicó en producción. Un paciente real leía "agregá tu provincia y
+// el actograma te muestra tus horas de luz", la cargaba, y el
+// actograma quedaba igual. La frase prometía algo que el código no
+// hacía, que es la falla que más veces se repitió en este archivo.
+//
+// Mientras el dibujo no esté en producción, lo que lo alimenta tampoco.
+// Cuando salga, se borra esta función y las cuatro llamadas.
+function dmCapaDeLuzDisponible(){
+  try{ return String(APP_VERSION||'').slice(0,3) === 'stg'; }catch(_){ return false; }
+}
+window.dmCapaDeLuzDisponible = dmCapaDeLuzDisponible;
+
 function dmActoLuzOn(){
   try{ return localStorage.getItem('dm_acto_luz') !== 'off'; }catch(_){ return true; }
 }
@@ -17805,7 +17832,7 @@ window.dmActoLuzToggle = dmActoLuzToggle;
 function dmActoPreview(noches, idDestino, persona){
   idDestino = idDestino || 'pat-acto-nuevo';
   try{
-    if(String(APP_VERSION||'').slice(0,3) !== 'stg') return;
+    if(!dmCapaDeLuzDisponible()) return;
     var el = document.getElementById(idDestino);
     if(!el || typeof dmActogramaSVG !== 'function') return;
     var N = (noches||[]).filter(function(e){ return e.bedtime && e.wake_time; });

@@ -132,8 +132,11 @@ r.seccion('5 · El campo está en el formulario y se guarda:');
 r.ok(/sel\('mp-provincia','Provincia o zona'/.test(app), 'el selector existe en Mi perfil');
 r.ok(/\['','Prefiero no decirlo'\]/.test(app),
      'y se puede no contestar  · un dato de ubicación tiene que poder omitirse');
-r.ok(/provincia:\(g\('mp-provincia'\)&&g\('mp-provincia'\)\.value\)\|\|null,/.test(app),
-     'saveMiPerfil lo guarda');
+// Se guarda SOLO si el campo está en pantalla. Leerlo cuando no está
+// daba null, y null no es "no lo cambió": borraba la provincia cargada
+// cada vez que la persona guardaba cualquier otra cosa del perfil.
+r.ok(/\.\.\.\(g\('mp-provincia'\) \? \{ provincia: g\('mp-provincia'\)\.value \|\| null \} : \{\}\)/.test(app),
+     'saveMiPerfil lo guarda, y solo cuando el campo está');
 r.ok(/Se usa para calcular tu amanecer y atardecer reales/.test(app),
      'y el formulario dice para qué sirve, al lado del campo');
 r.ok(/el actograma funciona igual, sin esa capa/.test(app),

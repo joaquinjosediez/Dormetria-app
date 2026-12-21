@@ -169,8 +169,14 @@ assert.ok(apagado.indexOf('linearGradient') === -1,
   'con la capa apagada sigue dibujando las horas de luz');
 assert.ok(/fill="#7C3AED"/i.test(apagado),
   'con la capa apagada las pantallas tienen que volver al violeta');
-// En producción no se dibuja: la vista previa es solo de staging.
-assert.ok(/APP_VERSION\|\|''\)\.slice\(0,3\) !== 'stg'/.test(app),
+// En producción no se dibuja. La compuerta es una sola función para
+// todo lo de la capa de luz: antes estaba acá nada más, y la tarjeta
+// que le pide la provincia al paciente se publicó igual, prometiendo un
+// dibujo que en producción no existía.
+assert.ok(/function dmCapaDeLuzDisponible\(\)\{[\s\S]{0,200}slice\(0,3\) === 'stg'/.test(app),
+  'la compuerta de la capa de luz no mira la versión');
+const iPrev = app.indexOf('function dmActoPreview');
+assert.ok(/if\(!dmCapaDeLuzDisponible\(\)\) return;/.test(app.slice(iPrev, iPrev+600)),
   'dmActoPreview no está limitada a staging');
 
 
