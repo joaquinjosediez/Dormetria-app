@@ -1,0 +1,156 @@
+// 111 — El actograma dibuja, y el promedio de horarios es circular.
+//
+// Dos cosas que ya se rompieron antes y que una prueba habría agarrado:
+//
+// 1. El promedio aritmético de 23:30 y 00:30 da 12:00 —el mediodía— que
+//    es exactamente la hora opuesta a la respuesta. Lo mismo pasa con el
+//    desvío: sale enorme cuando en realidad la persona es regularísima.
+//    Es el error clásico de promediar ángulos como si fueran números.
+//
+// 2. El desvío tiene que CRECER cuando los horarios se dispersan. Si no,
+//    la banda de ±1 SD decora pero no informa, y un paciente estable y
+//    uno que salta tres horas se ven igual.
+const C = require('./comun');
+const assert = require('assert');
+
+const path = require('path');
+const ruta = path.join(C.RAIZ, 'js', 'dormetria-actograma.js');
+const fs = require('fs');
+assert.ok(fs.existsSync(ruta), 'falta js/dormetria-actograma.js');
+
+// El módulo se evalúa de verdad, no se lee como texto: una prueba que
+// solo busca el nombre de una función aprueba una función rota.
+const vm = require('vm');
+const win = {};
+const ctx = vm.createContext({ window: win, console, Math, Date, Object, String,
+                               Number, Array, parseInt, parseFloat, isNaN, JSON });
+vm.runInContext(fs.readFileSync(ruta, 'utf8'), ctx, { filename: 'actograma.js' });
+
+const est = win.dmEstadisticaHoraria;
+const svg = win.dmActogramaSVG;
+assert.equal(typeof est, 'function', 'no exporta dmEstadisticaHoraria');
+assert.equal(typeof svg, 'function', 'no exporta dmActogramaSVG');
+
+// ── 1. El cruce de medianoche ───────────────────────────────────────
+const cruce = est(['23:30', '00:30']);
+assert.ok(cruce, 'no calculó nada con dos horarios válidos');
+assert.ok(cruce.media >= 1430 || cruce.media <= 10,
+  'el promedio de 23:30 y 00:30 dio ' + cruce.media + ' min (' +
+  Math.floor(cruce.media/60) + 'h) — eso es el promedio aritmético, ' +
+  'los horarios son ángulos y hay que promediarlos como tales');
+assert.ok(cruce.sd < 90,
+  'el desvío de dos horarios a 30 min de distancia dio ' + cruce.sd + ' min');
+
+// ── 2. El desvío tiene que distinguir estable de irregular ──────────
+const estable   = est(['23:00','23:10','22:55','23:05','23:00','22:50','23:15']);
+const irregular = est(['21:00','02:00','23:30','01:30','20:30','03:00','22:00']);
+assert.ok(estable.sd < 20,  'un horario estable dio ±' + estable.sd + ' min');
+assert.ok(irregular.sd > 90,
+  'un horario que salta seis horas dio solo ±' + irregular.sd + ' min: ' +
+  'la banda no estaría informando nada');
+assert.ok(irregular.sd > estable.sd * 4, 'el desvío casi no se mueve entre ambos');
+
+// Sin datos suficientes no se inventa un promedio.
+assert.equal(est(['23:00']), null, 'calculó un desvío con una sola noche');
+assert.equal(est([]), null, 'calculó un promedio sin datos');
+
+// ── 3. El dibujo sale, y sale completo ──────────────────────────────
+const noches = [];
+for(let i = 0; i < 14; i++){
+  const d = new Date(2026, 10, 1 + i);
+  noches.push({
+    diary_date: d.toISOString().slice(0,10),
+    bedtime: (i%2 ? '23:40' : '00:20'),
+    wake_time: (i%3 ? '07:10' : '06:35'), get_up_time: (i%3 ? '07:30' : '06:55'),
+    sleep_latency_mins: 25, screen_minutes: 40,
+    nap_start: (i===3 ? '15:00' : null), nap_minutes: (i===3 ? 40 : 0),
+    exercise_end: (i===5 ? '19:00' : null), exercise_mins: (i===5 ? 45 : 0),
+    has_period: (i===1)
+  });
+}
+const sinLuz = svg(noches, {});
+assert.ok(/^<svg /.test(sinLuz), 'no devolvió un SVG');
+const rects = (sinLuz.match(/<rect/g)||[]).length;
+assert.ok(rects > 40, 'solo dibujó ' + rects + ' rectángulos para 14 noches');
+
+// La siesta va del MISMO verde que el sueño nocturno: pedido explícito,
+// y si se vuelve a separar el actograma deja de leerse de un vistazo.
+const P = win.DM_ACTO_PALETA;
+assert.ok(sinLuz.indexOf(P.sue) > -1, 'no usa el verde de sueño');
+assert.ok(!/fill="#185fa5"/.test(sinLuz), 'la siesta volvió a tener color propio');
+
+// Las dos líneas de promedio tienen que estar.
+const lineas = (sinLuz.match(/stroke-dasharray/g)||[]).length;
+assert.equal(lineas, 2, 'esperaba 2 líneas de promedio, hay ' + lineas);
+// Y la banda de ±1 SD con ellas, DOS veces cada una: la sombra sobre las
+// noches y la regleta del margen superior. La regleta existe porque una
+// banda translúcida sobre el fondo de noche casi negro no se ve.
+const bandas = (sinLuz.match(/opacity="0\.(16|45)"/g)||[]).length;
+assert.equal(bandas, 4,
+  'esperaba 2 bandas de ±1 SD (sombra + regleta) por cada horario, hay ' + bandas);
+// Las líneas de promedio van DESPUÉS de las barras en el SVG: dibujadas
+// antes quedaban tapadas por el sueño y por el fondo de noche.
+assert.ok(sinLuz.lastIndexOf('stroke-dasharray') > sinLuz.lastIndexOf('rx="1.2"'),
+  'las líneas de promedio se dibujan debajo de las barras');
+
+// ── 4. Sin zona no se inventa una capa de luz ───────────────────────
+assert.ok(sinLuz.indexOf('linearGradient') === -1,
+  'dibujó horas de luz sin que nadie dijera dónde vive la persona');
+
+// Con zona sí, una por noche.
+const ub = path.join(C.RAIZ, 'js', 'dormetria-ubicacion.js');
+vm.runInContext(fs.readFileSync(ub, 'utf8'), ctx, { filename: 'ubicacion.js' });
+const zona = win.dmZona('Buenos Aires') || win.dmZona('Ciudad de Buenos Aires');
+assert.ok(zona, 'dormetria-ubicacion no conoce Buenos Aires');
+const conLuz = svg(noches, { zona: zona });
+const grads = (conLuz.match(/<linearGradient/g)||[]).length;
+assert.equal(grads, 14, 'esperaba un degradado por noche, hay ' + grads);
+
+// ── 5. El resumen en palabras dice el desvío ────────────────────────
+const txt = win.dmResumenHorarios(noches);
+assert.ok(/±\s*\d+\s*min/.test(txt), 'el resumen no informa el desvío: ' + txt);
+
+
+// ── 7. Una hora imposible no pinta 24 h ─────────────────────────────
+// Un diario con salida de la cama 07:20 y despertar 07:25 —cinco minutos
+// al revés, un tipeo— se leía como que la persona pasó el día entero en
+// la cama, y la barra cruzaba el actograma de lado a lado.
+const tipeo = noches.map(function(e){
+  return Object.assign({}, e, { wake_time:'07:25', get_up_time:'07:20' });
+});
+const sTipeo = svg(tipeo, {});
+const anchos = (sTipeo.match(/width="([\d.]+)"/g)||[])
+  .map(function(s){ return parseFloat(s.slice(7)); });
+const maxBarra = Math.max.apply(null, anchos.filter(function(w){ return w < 600; }));
+assert.ok(maxBarra < 560,
+  'una hora invertida pintó una barra de ' + Math.round(maxBarra) + ' px sobre 600: ' +
+  'dio la vuelta al reloj entero');
+
+// ── 6. La app lo carga y lo usa ─────────────────────────────────────
+const html = C.leerHtml();
+assert.ok(/src="js\/dormetria-actograma\.js/.test(html),
+  'index.html no carga el módulo del actograma');
+const app = C.leerApp();
+assert.ok(/function dmActoPreview/.test(app), 'falta dmActoPreview');
+assert.ok(/dmActoPreview\(sorted\)/.test(app), 'nadie llama a dmActoPreview');
+assert.ok(/id="pat-acto-nuevo"/.test(html), 'falta el contenedor pat-acto-nuevo');
+// En producción no se dibuja: la vista previa es solo de staging.
+assert.ok(/APP_VERSION\|\|''\)\.slice\(0,3\) !== 'stg'/.test(app),
+  'dmActoPreview no está limitada a staging');
+
+
+// ── 8. El blanco de pantallas solo donde hay noche pintada ──────────
+// Blanco sobre fondo blanco no es un color tenue: es nada. Sin capa de
+// luz el fondo es claro y la barra de pantallas quedaba invisible, con
+// un contorno de 0,4 px que en un teléfono no existe.
+assert.ok(/fill="#7C3AED"/i.test(sinLuz),
+  'sin capa de luz las pantallas se dibujan en blanco sobre fondo blanco');
+assert.ok(/fill="#FFFFFF"/i.test(conLuz),
+  'con capa de luz las pantallas deberían ser blancas sobre la noche');
+assert.ok(!/fill="#7C3AED"/i.test(conLuz),
+  'con capa de luz las pantallas no deberían ir en violeta');
+// Y la referencia de la app tiene que seguir al dibujo, no al revés.
+assert.ok(/zona \? '<span><i style="background:#fff/.test(app),
+  'la referencia de pantallas no cambia con la capa de luz');
+
+console.log('OK 111 — actograma: promedio circular, banda de ±1 SD, capa de luz opcional');

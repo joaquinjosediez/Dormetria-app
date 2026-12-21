@@ -32,7 +32,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer crossorigin="anonymous" onerror="window._chartFailed=true"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js" defer crossorigin="anonymous" onerror="console.warn('chartjs-adapter no cargó')"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3/dist/chartjs-plugin-annotation.min.js" defer crossorigin="anonymous"></script>
-<link rel="stylesheet" href="css/styles.css?v=mod322-2b39cf81">
+<link rel="stylesheet" href="css/styles.css?v=mod323-2b39cf81">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -1397,14 +1397,15 @@
 
 <!-- Modularización (paso 1): helpers de métricas de sueño en archivo aparte.
      Debe cargar ANTES del script principal para que sus funciones existan. -->
-<script src="js/dormetria-sleep-metrics.js?v=mod322-e49c20eb"></script>
-<script src="js/dormetria-motor-orientacion.js?v=mod322-b71206d1"></script>
-<script src="js/dormetria-summary-nuevo.js?v=mod322-e82cc1d4"></script>
-<script src="js/dormetria-render-resumen.js?v=mod322-6d21577d"></script>
-<script src="js/dormetria-tcci.js?v=mod322-a72b2624"></script>
-<script src="js/dormetria-tabla-orden.js?v=mod322-634bff20"></script>
-<script src="js/dormetria-motor-sugerencias.js?v=mod322-f660c354"></script>
-<script src="js/dormetria-ubicacion.js?v=mod322-c8884ad7"></script>
+<script src="js/dormetria-sleep-metrics.js?v=mod323-e49c20eb"></script>
+<script src="js/dormetria-motor-orientacion.js?v=mod323-b71206d1"></script>
+<script src="js/dormetria-summary-nuevo.js?v=mod323-e82cc1d4"></script>
+<script src="js/dormetria-render-resumen.js?v=mod323-6d21577d"></script>
+<script src="js/dormetria-tcci.js?v=mod323-a72b2624"></script>
+<script src="js/dormetria-tabla-orden.js?v=mod323-634bff20"></script>
+<script src="js/dormetria-motor-sugerencias.js?v=mod323-f660c354"></script>
+<script src="js/dormetria-ubicacion.js?v=mod323-c8884ad7"></script>
+<script src="js/dormetria-actograma.js?v=mod323-c69b1f69"></script>
 <script>
 
 // Detect file:// protocol - CDN scripts won't load, show helpful message
@@ -1423,7 +1424,7 @@ if(window.location.protocol === 'file:'){
 
 // v20260520-final
 const SU='https://sojvsbwpqdwjuvezdhby.supabase.co';
-const APP_VERSION='mod322';
+const APP_VERSION='mod323';
 
 // ─── PWA: registro del service worker e instalación ───
 // ─── PUSH TERCIARIZADO (OneSignal) ────────────────────────────────────────
@@ -15333,6 +15334,7 @@ async function showDiaryTab_(tab){
           <div id="pat-acto-inner"><canvas id="diary-chart-actogram" aria-label="Actograma" style="min-width:340px"></canvas></div>
           <div id="pat-acto-regla" style="position:sticky;bottom:0;background:#fff;padding-top:2px"></div>
           <div id="pat-acto-ciudad"></div>
+          <div id="pat-acto-nuevo"></div>
         </div>
         <div class="dm-refs">
           <span><i style="background:#1a4a3a"></i>Sueño nocturno</span>
@@ -15373,6 +15375,8 @@ async function showDiaryTab_(tab){
         // La sugerencia de la ciudad va debajo de ESTE actograma, que es
         // donde se ve para que sirve.
         try{ if(typeof dmSugerirCiudad==='function') setTimeout(function(){ dmSugerirCiudad('pat-acto-ciudad'); }, 60); }catch(_){}
+        // Vista previa del actograma nuevo. Solo dibuja en staging.
+        try{ if(typeof dmActoPreview==='function') setTimeout(function(){ dmActoPreview(sorted); }, 80); }catch(_){}
         const weekendRows=sorted.map((e,i)=>{const d=new Date(e.diary_date+'T12:00:00');const isFreeDay=e.day_type==='free';const isWeekend=d.getDay()===0||d.getDay()===6;return(isFreeDay||isWeekend)?i:null;}).filter(i=>i!==null);
         // Noches con período menstrual (marcador en notes)
         const periodNights=sorted.map((e,i)=>dmEsPeriodo(e)?i:null).filter(i=>i!==null);
@@ -17566,6 +17570,75 @@ function dmPosponerCiudad(){
 }
 window.dmSugerirCiudad  = dmSugerirCiudad;
 window.dmPosponerCiudad = dmPosponerCiudad;
+
+// ── Vista previa del actograma nuevo, SOLO en staging ──────────
+//
+// Antes esto era una página aparte (staging/actograma.html). No
+// funcionaba en el teléfono y el motivo no era el dibujo: esa página
+// dependía de que Safari compartiera la sesión de Supabase con la app
+// instalada, y en iOS la PWA y Safari tienen almacenamiento separado.
+// No hay forma de arreglar eso desde la página: la sesión no está ahí.
+//
+// Acá adentro la sesión ya existe, las noches ya están cargadas y la
+// provincia ya está leída. No hace falta pedir nada.
+//
+// Se enciende solo cuando APP_VERSION empieza con 'stg', que es lo que
+// escribe herramientas/publicar.py en la copia de staging. En
+// producción esta función no dibuja nada.
+function dmActoPreview(noches){
+  try{
+    if(String(APP_VERSION||'').slice(0,3) !== 'stg') return;
+    var el = document.getElementById('pat-acto-nuevo');
+    if(!el || typeof dmActogramaSVG !== 'function') return;
+    var N = (noches||[]).filter(function(e){ return e.bedtime && e.wake_time; });
+    if(N.length < 3){ el.innerHTML = ''; return; }
+
+    var zona = null, precision = '';
+    try{
+      if(typeof dmHayCapaDeLuz === 'function' && dmHayCapaDeLuz(S.user)){
+        zona = dmZona(S.user.provincia);
+        if(zona && typeof dmPrecisionLuz === 'function') precision = dmPrecisionLuz(S.user) || '';
+      }
+    }catch(_){}
+
+    var svg = dmActogramaSVG(N, { zona: zona, id: 'pv' });
+    var pie = (typeof dmResumenHorarios === 'function') ? dmResumenHorarios(N) : '';
+
+    el.innerHTML =
+      '<div style="margin-top:18px;border:1px solid rgba(200,169,110,.5);border-radius:12px;overflow:hidden">'+
+      '<div style="background:rgba(200,169,110,.14);padding:7px 11px;font-size:11.5px;font-weight:600;color:#7a5c22">'+
+        'Vista previa \u2014 actograma nuevo'+(zona ? ' \u00b7 '+escHtml(zona.nombre)+(precision?' ('+escHtml(precision)+')':'') : ' \u00b7 sin capa de luz')+
+      '</div>'+
+      '<div style="padding:10px 8px 6px">'+svg+'</div>'+
+      (pie ? '<div style="padding:0 11px 9px;font-size:11px;line-height:1.5;color:var(--label-2)">'+escHtml(pie)+'</div>' : '')+
+      '<div class="dm-refs" style="padding:0 11px 11px">'+
+        '<span><i style="background:#2E8B63"></i>Dormido (y siesta)</span>'+
+        '<span><i style="background:#8fcfae"></i>En cama despierto</span>'+
+        '<span><i style="background:#D4568A"></i>Per\u00edodo menstrual</span>'+
+        // El color de las pantallas cambia con la capa de luz: blanco
+        // sobre la noche pintada, violeta sobre el fondo claro. Si la
+        // referencia no lo sigue, dice un color que no está en el dibujo.
+        (zona ? '<span><i style="background:#fff;border:1px solid #334155"></i>Pantallas</span>'
+              : '<span><i style="background:#7C3AED"></i>Pantallas</span>')+
+        '<span><i style="background:#E07A3F"></i>Ejercicio</span>'+
+        (zona ? '<span><i style="background:#C8E4F8"></i>Luz de d\u00eda</span>'+
+                '<span><i style="background:#F2C777"></i>Amanecer / atardecer</span>'+
+                '<span><i style="background:#141F38"></i>Noche</span>' : '')+
+        '<span><i style="background:rgba(26,74,58,.18)"></i>Promedio \u00b11 desv\u00edo</span>'+
+      '</div>'+
+      '<div style="padding:0 11px 11px;font-size:10.5px;line-height:1.5;color:var(--label-3)">'+
+        'El fondo m\u00e1s oscuro marca los d\u00edas libres. No significa menos luz: es solo para distinguirlos.'+
+      '</div>'+
+      '</div>';
+  }catch(e){
+    // Que falle la vista previa no puede romper el actograma de siempre.
+    console.warn('[acto-preview]', (e&&e.message)||e);
+    var d = document.getElementById('pat-acto-nuevo');
+    if(d) d.innerHTML = '<div style="margin-top:12px;padding:10px;border-radius:9px;background:#fffbeb;'+
+      'color:#b45309;font-size:11.5px">La vista previa no se pudo dibujar: '+escHtml((e&&e.message)||'error')+'</div>';
+  }
+}
+window.dmActoPreview = dmActoPreview;
 
 function dmVerRegistrosPvt(){
   try{

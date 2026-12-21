@@ -1,0 +1,298 @@
+// dormetria-actograma.js — el actograma, en SVG
+//
+// Un solo dibujante para la pantalla y para el PDF. Hoy hay tres
+// actogramas distintos en esta app (paciente, profesional e informe) y
+// ya hubo que corregir dos veces que mostraran la siesta de otro color
+// o la fila rotulada con otro día. Mientras sean tres, van a volver a
+// separarse.
+//
+// Devuelve una cadena SVG. No toca el DOM, no lee S, no pide nada a la
+// red: recibe las noches y las opciones y dibuja. Así se puede ejecutar
+// en una prueba sin navegador, que es como se encontró que el PVT no
+// guardaba nada.
+//
+// ── LA CAPA DE LUZ ──────────────────────────────────────────────────
+//
+// Si viene `zona` (de dormetria-ubicacion.js) se dibuja el fondo con el
+// amanecer y el atardecer reales de esa zona, calculados fila por fila.
+// Si no viene, el fondo queda liso y el actograma es el de siempre.
+// Nunca se adivina una ubicación.
+(function(){
+  'use strict';
+
+  var MIN = 1440;
+
+  // ── Color: aclarar y oscurecer como operaciones ──────────────────
+  // Para que "el mismo verde, más claro" sea una cuenta y no un color
+  // elegido a ojo que después nadie sabe de dónde salió.
+  function _hsl(h){
+    h = String(h).replace('#','');
+    var r = parseInt(h.slice(0,2),16)/255, g = parseInt(h.slice(2,4),16)/255,
+        b = parseInt(h.slice(4,6),16)/255;
+    var mx = Math.max(r,g,b), mn = Math.min(r,g,b), hh = 0, s = 0, l = (mx+mn)/2;
+    if(mx !== mn){
+      var d = mx-mn; s = l > 0.5 ? d/(2-mx-mn) : d/(mx+mn);
+      hh = mx===r ? ((g-b)/d + (g<b?6:0)) : mx===g ? ((b-r)/d+2) : ((r-g)/d+4);
+      hh /= 6;
+    }
+    return [hh*360, s*100, l*100];
+  }
+  function _hex(h,s,l){
+    h/=360; s/=100; l/=100;
+    var f = function(p,q,t){ if(t<0)t+=1; if(t>1)t-=1;
+      if(t<1/6) return p+(q-p)*6*t; if(t<1/2) return q;
+      if(t<2/3) return p+(q-p)*(2/3-t)*6; return p; };
+    var r,g,b;
+    if(s===0){ r=g=b=l; }
+    else { var q = l<0.5 ? l*(1+s) : l+s-l*s, p = 2*l-q;
+           r=f(p,q,h+1/3); g=f(p,q,h); b=f(p,q,h-1/3); }
+    var x = function(v){ return Math.round(v*255).toString(16).padStart(2,'0'); };
+    return '#'+x(r)+x(g)+x(b);
+  }
+  // Al aclarar se SUBE la saturación: sin eso el rosa claro tira a
+  // blanco y se confunde con la barra de pantallas, que es blanca.
+  function dmClaro(c,d){ var a=_hsl(c); return _hex(a[0], Math.min(100,a[1]+6), Math.min(80,a[2]+d)); }
+  function dmOscuro(c,d){ var a=_hsl(c); return _hex(a[0], a[1], Math.max(4,a[2]-d)); }
+
+  var PALETA = {
+    dia:'#C8E4F8', cre:'#F2C777', noche:'#141F38',
+    sue:'#2E8B63', per:'#D4568A', ejer:'#E07A3F',
+    pant:'#FFFFFF', pantSinLuz:'#7C3AED',
+    oscLibre: 12, aclara: 20
+  };
+
+  function _min(v){
+    if(!v) return null;
+    var p = String(v).slice(0,5).split(':');
+    var h = parseInt(p[0],10), m = parseInt(p[1],10);
+    return (isNaN(h)||isNaN(m)) ? null : h*60+m;
+  }
+
+  // ── Promedio y desvío CIRCULARES ─────────────────────────────────
+  //
+  // Los horarios de acostarse son ángulos, no números. El promedio
+  // aritmético de 23:30 y 00:30 da 12:00 —el mediodía, lo contrario de
+  // la respuesta— y el desvío sale enorme por el mismo motivo.
+  //
+  // El desvío circular sale de la longitud del vector resultante:
+  // sd = sqrt(-2·ln R). Con horarios muy dispersos R tiende a 0 y el
+  // desvío se dispara, que es exactamente lo que tiene que pasar.
+  function dmEstadisticaHoraria(valores){
+    var sx = 0, sy = 0, n = 0;
+    (valores||[]).forEach(function(v){
+      var t = (typeof v === 'number') ? v : _min(v);
+      if(t == null) return;
+      var a = (t/MIN)*2*Math.PI;
+      sx += Math.cos(a); sy += Math.sin(a); n++;
+    });
+    if(n < 2) return null;
+    var cx = sx/n, cy = sy/n;
+    var R = Math.sqrt(cx*cx + cy*cy);
+    if(R < 1e-9) return null;                 // sin dirección dominante
+    var ang = Math.atan2(cy, cx); if(ang < 0) ang += 2*Math.PI;
+    var media = Math.round(ang/(2*Math.PI)*MIN) % MIN;
+    var sdRad = Math.sqrt(-2*Math.log(Math.min(1,R)));
+    var sd = Math.round(sdRad/(2*Math.PI)*MIN);
+    return { media:media, sd:sd, n:n, R:R };
+  }
+
+  function dmHHMM(m){
+    var t = ((m % MIN) + MIN) % MIN;
+    var h = Math.floor(t/60), mm = Math.round(t%60);
+    return (h<10?'0':'')+h+':'+(mm<10?'0':'')+mm;
+  }
+
+  // ── El dibujo ────────────────────────────────────────────────────
+  //
+  // op = { zona, ancho, altoFila, paleta, sinLuz }
+  function dmActogramaSVG(noches, op){
+    op = op || {};
+    var P   = Object.assign({}, PALETA, op.paleta || {});
+    var X0  = op.margen != null ? op.margen : 46;
+    var W   = op.ancho  != null ? op.ancho  : 600;
+    var FY  = op.altoFila != null ? op.altoFila
+            : Math.max(6.5, Math.min(13, 420/Math.max(1, noches.length)));
+    var zona = (!op.sinLuz && op.zona) ? op.zona : null;
+    var N = noches || [];
+    if(!N.length) return '';
+
+    var pos = function(m){ return ((((m-720) % MIN) + MIN) % MIN) / MIN; };
+    var px  = function(m){ return X0 + pos(m)*W; };
+    // `tope` es el largo máximo plausible del tramo, en minutos. Sin él,
+    // una salida de la cama anotada 07:20 con despertar 07:25 —un error
+    // de tipeo de un minuto en el diario— se lee como que dio la vuelta
+    // al reloj y pinta 23 h 55 de "en cama despierto". Esa barra existía
+    // en los datos de prueba y se veía como un día entero en la cama.
+    var tramo = function(a,b,tope){
+      var A = pos(a)*MIN, B = pos(b)*MIN;
+      if(B <= A) B += MIN;
+      if(tope && (B-A) > tope) return { x:0, w:0 };
+      return { x: X0 + A/MIN*W, w: (Math.min(B,MIN)-A)/MIN*W };
+    };
+
+    var defs = '', fondo = '', cuerpo = '';
+    var alto = N.length*FY;
+
+    N.forEach(function(e,i){
+      var d = new Date(String(e.diary_date)+'T12:00:00');
+      var libre = (e.day_type === 'free') || d.getDay() === 0 || d.getDay() === 6;
+      // El día libre oscurece SOLO el fondo. Las barras no: el verde de
+      // "dormido" tiene que ser el mismo todos los días o deja de poder
+      // compararse de un vistazo.
+      var D = function(c){ return libre ? dmOscuro(c, P.oscLibre) : c; };
+      var y = i*FY;
+      if(zona && typeof window.dmSol === 'function'){
+        var s = window.dmSol(e.diary_date, zona.lat, zona.lon, zona.tz);
+        if(s){
+          var id = (op.id||'ac') + 'g' + i, S = [[0, D(P.dia)]];
+          var add = function(p,c){ S.push([Math.max(0,Math.min(1,pos(p))), c]); };
+          add(s.puesta, D(P.dia));
+          add((pos(s.puesta)+pos(s.civil1))/2*MIN+720, D(P.cre));
+          add(s.civil1, D(P.noche));
+          add(s.civil0, D(P.noche));
+          add((pos(s.civil0)+pos(s.salida))/2*MIN+720, D(P.cre));
+          add(s.salida, D(P.dia));
+          S.push([1, D(P.dia)]);
+          S.sort(function(a,b){ return a[0]-b[0]; });
+          defs += '<linearGradient id="'+id+'" gradientUnits="userSpaceOnUse" x1="'+X0+'" x2="'+(X0+W)+'">'+
+            S.map(function(x){ return '<stop offset="'+(x[0]*100).toFixed(3)+'%" stop-color="'+x[1]+'"/>'; }).join('')+
+            '</linearGradient>';
+          fondo += '<rect x="'+X0+'" y="'+y+'" width="'+W+'" height="'+FY+'" fill="url(#'+id+')"/>';
+          return;
+        }
+      }
+      // Sin zona: fondo liso, con el día libre igualmente marcado.
+      fondo += '<rect x="'+X0+'" y="'+y+'" width="'+W+'" height="'+FY+'" fill="'+
+               (libre ? '#EDF0F5' : '#FFFFFF')+'"/>';
+    });
+
+    // ── Rejilla ──────────────────────────────────────────────────
+    var rejilla = '';
+    for(var h = 0; h <= 24; h += 3){
+      var gx = X0 + h/24*W;
+      rejilla += '<line x1="'+gx+'" y1="0" x2="'+gx+'" y2="'+alto+
+                 '" stroke="#8fa0bd" stroke-width="0.4" opacity="0.28"/>';
+    }
+
+    // ── Las barras ───────────────────────────────────────────────
+    var AL = FY*0.60, OF = FY*0.17;
+    N.forEach(function(e,i){
+      var y = i*FY;
+      var esPeriodo = (e.has_period === true) ||
+                      /\uD83E\uDE78|Per[ií]odo/.test(String(e.notes||''));
+      var pleno = esPeriodo ? P.per : P.sue;
+      var bar = function(a,b,f,extra,tope){
+        if(a == null || b == null) return;
+        var t = tramo(a,b,tope);
+        if(t.w > 0.15) cuerpo += '<rect x="'+t.x.toFixed(1)+'" y="'+(y+OF).toFixed(1)+
+          '" width="'+t.w.toFixed(1)+'" height="'+AL.toFixed(1)+'" fill="'+f+'" rx="1.2"'+(extra||'')+'/>';
+      };
+      var cama = _min(e.bedtime), desp = _min(e.wake_time);
+      var pie  = _min(e.get_up_time) != null ? _min(e.get_up_time) : desp;
+      var lat  = parseInt(e.sleep_latency_mins,10) || 0;
+      var pant = parseInt(e.screen_minutes,10) || 0;
+      // Pantallas: blanco SOLO si hay capa de luz. El blanco dice "esto
+      // emite luz" y eso se entiende porque atrás está la noche pintada.
+      // Sin capa de luz el fondo es blanco: la barra desaparecía y
+      // quedaba un contorno fino que no se lee en un teléfono. Ahí va el
+      // violeta, que además es el color que las pantallas ya tienen en
+      // el actograma actual, así no hay que aprender un color nuevo.
+      if(cama != null && pant > 0)
+        bar(cama - Math.min(pant,180), cama,
+            zona ? P.pant : P.pantSinLuz,
+            zona ? ' stroke="#334155" stroke-width="0.4"' : '', 185);
+      if(cama != null && lat > 0) bar(cama, cama + Math.min(lat,240), dmClaro(pleno, P.aclara), '', 245);
+      if(cama != null && desp != null) bar(cama + Math.min(lat,240), desp, pleno, '', 20*60);
+      if(desp != null && pie != null && pie !== desp)
+        bar(desp, pie, dmClaro(pleno, P.aclara+8), '', 6*60);
+      // Siesta: el MISMO verde que el sueño nocturno, sin contorno.
+      var ns = _min(e.nap_start), nd = parseInt(e.nap_minutes,10);
+      if(ns != null && nd > 0) bar(ns, ns+Math.min(nd,300), P.sue, '', 305);
+      var ef = _min(e.exercise_end), em = parseInt(e.exercise_mins,10);
+      if(ef != null && em > 0) bar(ef - Math.min(em,240), ef, P.ejer, '', 245);
+      cuerpo += '<line x1="'+X0+'" y1="'+(y+FY)+'" x2="'+(X0+W)+'" y2="'+(y+FY)+
+                '" stroke="#fff" stroke-width="0.55" opacity="0.5"/>';
+    });
+
+    // ── Promedios con ±1 SD, por encima de todo ──────────────────
+    //
+    // La banda es lo que separa un horario estable de uno que promedia
+    // igual pero salta tres horas. El promedio solo no distingue esos
+    // dos pacientes y clínicamente son opuestos.
+    //
+    // Estaba dibujada DEBAJO de las barras y detrás del fondo de noche:
+    // una banda al 10 % sobre azul casi negro no se ve, y encima de las
+    // barras de sueño tampoco. Así que va arriba de todo, y además hay
+    // una regleta por fuera del gráfico —en el margen superior— donde la
+    // banda se lee siempre, sin tapar ninguna noche.
+    var eCama = dmEstadisticaHoraria(N.map(function(e){ return e.bedtime; }));
+    var eLev  = dmEstadisticaHoraria(N.map(function(e){ return e.get_up_time || e.wake_time; }));
+    var prom = '';
+    [[eCama, '#15803d'], [eLev, '#b45309']].forEach(function(par){
+      var st = par[0]; if(!st) return;
+      var col = par[1];
+      var seg = function(ini, fin, y, h, f, o){
+        var t = tramo(ini, fin);
+        if(t.w > 0.2) prom += '<rect x="'+t.x.toFixed(1)+'" y="'+y+'" width="'+t.w.toFixed(1)+
+                              '" height="'+h+'" fill="'+f+'" opacity="'+o+'"/>';
+      };
+      // La banda puede cruzar el borde del eje: se parte en dos tramos.
+      var partir = function(y,h,f,o){
+        if(!(st.sd > 0 && st.sd < MIN/2)) return;
+        var a = st.media - st.sd, b = st.media + st.sd;
+        if(pos(b)*MIN > pos(a)*MIN) seg(a, b, y, h, f, o);
+        else { seg(a, 720+MIN-0.01, y, h, f, o); seg(720, b, y, h, f, o); }
+      };
+      partir(-7.5, 4, col, 0.45);            // regleta, fuera del gráfico
+      partir(0, alto, col, 0.16);            // sombra sobre las noches
+      var x = px(st.media);
+      // Trazo doble: blanco abajo, color arriba. Así la línea se ve
+      // igual sobre el fondo de día claro y sobre la noche casi negra.
+      prom += '<line x1="'+x.toFixed(1)+'" y1="-7.5" x2="'+x.toFixed(1)+'" y2="'+alto+
+              '" stroke="#fff" stroke-width="2.2" opacity="0.65"/>'+
+              '<line x1="'+x.toFixed(1)+'" y1="-7.5" x2="'+x.toFixed(1)+'" y2="'+alto+
+              '" stroke="'+col+'" stroke-width="1" stroke-dasharray="2.4 1.8"/>';
+    });
+
+    // ── Rótulos ──────────────────────────────────────────────────
+    var rot = '';
+    for(var k = 0; k <= 24; k += 3){
+      rot += '<text x="'+(X0 + k/24*W)+'" y="-11" font-size="7.6" fill="#94a3b8" '+
+             'text-anchor="middle">'+((12+k)%24)+'h</text>';
+    }
+    N.forEach(function(e,i){
+      var d = new Date(String(e.diary_date)+'T12:00:00');
+      var libre = (e.day_type === 'free') || d.getDay() === 0 || d.getDay() === 6;
+      var et = (typeof window.dmFilaActograma === 'function')
+             ? window.dmFilaActograma(e.diary_date) : String(e.diary_date||'');
+      rot += '<text x="'+(X0-5)+'" y="'+(i*FY + FY*0.74).toFixed(1)+'" font-size="6.8" '+
+             'text-anchor="end" fill="'+(libre?'#0F2820':'#7a8a99')+'" font-weight="'+
+             (libre?'700':'400')+'">'+et+'</text>';
+    });
+
+    return '<svg viewBox="0 -20 '+(X0+W+12)+' '+(alto+28)+'" xmlns="http://www.w3.org/2000/svg" '+
+           'style="display:block;width:100%;height:auto">'+
+           '<defs>'+defs+'</defs>'+ fondo + rejilla + cuerpo +
+           '<rect x="'+X0+'" y="0" width="'+W+'" height="'+alto+'" fill="none" '+
+           'stroke="#cbd5e1" stroke-width="0.5"/>'+ prom + rot +'</svg>';
+  }
+
+  // Texto de los promedios, para poner debajo del dibujo.
+  function dmResumenHorarios(noches){
+    var c = dmEstadisticaHoraria((noches||[]).map(function(e){ return e.bedtime; }));
+    var l = dmEstadisticaHoraria((noches||[]).map(function(e){ return e.get_up_time || e.wake_time; }));
+    if(!c && !l) return '';
+    var t = [];
+    if(c) t.push('se acuesta ' + dmHHMM(c.media) + ' ± ' + c.sd + ' min');
+    if(l) t.push('se levanta ' + dmHHMM(l.media) + ' ± ' + l.sd + ' min');
+    return 'En promedio ' + t.join(' y ') +
+           '. Las bandas son ±1 desvío: cuanto más anchas, más irregular el horario.';
+  }
+
+  window.dmActogramaSVG       = dmActogramaSVG;
+  window.dmEstadisticaHoraria = dmEstadisticaHoraria;
+  window.dmResumenHorarios    = dmResumenHorarios;
+  window.dmActoClaro          = dmClaro;
+  window.dmActoOscuro         = dmOscuro;
+  window.DM_ACTO_PALETA       = PALETA;
+})();
