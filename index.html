@@ -32,7 +32,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer crossorigin="anonymous" onerror="window._chartFailed=true"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js" defer crossorigin="anonymous" onerror="console.warn('chartjs-adapter no cargó')"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3/dist/chartjs-plugin-annotation.min.js" defer crossorigin="anonymous"></script>
-<link rel="stylesheet" href="css/styles.css?v=mod317-2b39cf81">
+<link rel="stylesheet" href="css/styles.css?v=mod318-2b39cf81">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -1397,13 +1397,13 @@
 
 <!-- Modularización (paso 1): helpers de métricas de sueño en archivo aparte.
      Debe cargar ANTES del script principal para que sus funciones existan. -->
-<script src="js/dormetria-sleep-metrics.js?v=mod317-e49c20eb"></script>
-<script src="js/dormetria-motor-orientacion.js?v=mod317-b71206d1"></script>
-<script src="js/dormetria-summary-nuevo.js?v=mod317-e82cc1d4"></script>
-<script src="js/dormetria-render-resumen.js?v=mod317-6d21577d"></script>
-<script src="js/dormetria-tcci.js?v=mod317-a72b2624"></script>
-<script src="js/dormetria-tabla-orden.js?v=mod317-634bff20"></script>
-<script src="js/dormetria-motor-sugerencias.js?v=mod317-f660c354"></script>
+<script src="js/dormetria-sleep-metrics.js?v=mod318-e49c20eb"></script>
+<script src="js/dormetria-motor-orientacion.js?v=mod318-b71206d1"></script>
+<script src="js/dormetria-summary-nuevo.js?v=mod318-e82cc1d4"></script>
+<script src="js/dormetria-render-resumen.js?v=mod318-6d21577d"></script>
+<script src="js/dormetria-tcci.js?v=mod318-a72b2624"></script>
+<script src="js/dormetria-tabla-orden.js?v=mod318-634bff20"></script>
+<script src="js/dormetria-motor-sugerencias.js?v=mod318-f660c354"></script>
 <script>
 
 // Detect file:// protocol - CDN scripts won't load, show helpful message
@@ -1422,7 +1422,7 @@ if(window.location.protocol === 'file:'){
 
 // v20260520-final
 const SU='https://sojvsbwpqdwjuvezdhby.supabase.co';
-const APP_VERSION='mod317';
+const APP_VERSION='mod318';
 
 // ─── PWA: registro del service worker e instalación ───
 // ─── PUSH TERCIARIZADO (OneSignal) ────────────────────────────────────────
@@ -29518,7 +29518,11 @@ function dmActogramaPdf(doc, noches, x, y, w, altoFila){
     try{
       var det = e.naps_detail || e.nap_detail;
       if(typeof det === 'string' && det) det = JSON.parse(det);
-      doc.setFillColor(126,200,164);
+      // AZUL, igual que en la app (#185fa5). El PDF la pintaba de verde
+      // menta: el mismo dato con dos colores segun donde se lo mire es
+      // exactamente lo que hace que un paciente y su profesional discutan
+      // sobre dos dibujos distintos.
+      doc.setFillColor(24,95,165);
       if(Array.isArray(det) && det.length){
         det.forEach(function(n){
           var s0 = hhmm(n && (n.start||n.inicio));
@@ -30020,9 +30024,9 @@ async function exportInformeParaProfesional(modo, sujeto){
           ['barra',[26,74,58],        'dormido'],
           ['barra',[167,196,183],     'acostado/a sin dormir (latencia)'],
           ['barra',[203,213,225],     'despierto/a en la cama'],
-          ['barra',[126,200,164],     'siesta'],
+          ['barra',[24,95,165],       'siesta'],
           ['barra',[148,163,184],     'pantallas antes de acostarse'],
-          ['barra',[194,84,125],      'noche con menstruaci\u00f3n'],
+          ['barra',[194,84,125],      'per\u00edodo menstrual'],
           ['tri',  [21,128,61],       'fin del ejercicio'],
           ['punto',[120,53,15],       '\u00faltima cafe\u00edna'],
           ['rombo',[136,19,55],       '\u00faltimo alcohol'],

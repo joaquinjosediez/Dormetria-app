@@ -99,12 +99,22 @@ r.ok(/Líneas punteadas: hora promedio de acostarse/.test(app),
                                                   app.indexOf('];', i) + 1))();
   const etiquetas = REFS.map(x => x[2]);
   r.ok(REFS.length >= 9, 'hay ' + REFS.length + ' referencias');
+  // 'período menstrual', no 'noche con menstruación': es el término que
+  // usa el profesional y el que figura en la historia clínica.
   ['dormido', 'acostado/a sin dormir (latencia)', 'despierto/a en la cama',
+   'per\u00edodo menstrual',
    'pantallas antes de acostarse', 'fin del ejercicio', '\u00faltima cafe\u00edna',
    '\u00faltimo alcohol', 'noche que termina en ma\u00f1ana libre'
   ].forEach(function(t){
     r.ok(etiquetas.indexOf(t) >= 0, 'nombra "' + t + '"');
   });
+  // La siesta en el PDF tiene que ser del MISMO color que en la app.
+  const _si = app.indexOf('function dmActogramaPdf');
+  const _fn = app.slice(_si, app.indexOf('window.dmActogramaPdf', _si));
+  r.ok(/doc\.setFillColor\(24,95,165\);\s*\n\s*if\(Array\.isArray\(det\)/.test(_fn),
+       'la siesta se dibuja en el azul de la app (#185fa5), no en verde');
+  r.ok(/\['barra',\[24,95,165\],\s*'siesta'\]/.test(app),
+       '  y la referencia usa el mismo azul');
   r.ok(etiquetas.every(t => t.length > 5),
        '  ninguna abreviada  \u00b7 la mas corta: "' +
        etiquetas.slice().sort((a,b)=>a.length-b.length)[0] + '"');
