@@ -31,7 +31,7 @@ Si no estás logueado, muestra datos de ejemplo.</p>
 <div id="aviso"></div>
 <div class="card">
  <div class="fila">
-  <div><label>Ciudad (para la capa de luz)</label>
+  <div><label>Provincia o zona (para la capa de luz)</label>
    <select id="ciudad"></select></div>
   <div><label>Noches a mostrar</label>
    <input id="nn" type="number" min="7" max="60" value="28"></div>
@@ -43,14 +43,19 @@ Si no estás logueado, muestra datos de ejemplo.</p>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const SU='https://sojvsbwpqdwjuvezdhby.supabase.co', SK='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNvanZzYndwcWR3anV2ZXpkaGJ5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc1MzA2MjcsImV4cCI6MjA5MzEwNjYyN30.WiERGJ6PYcKGxQ5jgVGJ2U_t0cvviam2dYvqt9_GoA8';
-const CIUDADES=[
- ['Buenos Aires',-34.61,-58.38,-3],['C\u00f3rdoba',-31.42,-64.18,-3],['Rosario',-32.95,-60.64,-3],
- ['Mendoza',-32.89,-68.84,-3],['Salta',-24.79,-65.41,-3],['San Miguel de Tucum\u00e1n',-26.82,-65.22,-3],
- ['Mar del Plata',-38.00,-57.56,-3],['Neuqu\u00e9n',-38.95,-68.06,-3],['Comodoro Rivadavia',-45.86,-67.48,-3],
- ['Ushuaia',-54.80,-68.30,-3],['Santiago de Chile',-33.45,-70.67,-3],['Montevideo',-34.90,-56.16,-3],
- ['Madrid',40.42,-3.70,1],['Ciudad de M\u00e9xico',19.43,-99.13,-6]];
-document.getElementById('ciudad').innerHTML=CIUDADES.map((c,i)=>
- '<option value="'+i+'">'+c[0]+'</option>').join('');
+// Las zonas salen del modulo de la app, no de una copia: si se agrega
+// una provincia alla, aparece aca sola.
+var CIUDADES=[];
+fetch('../js/dormetria-ubicacion.js').then(r=>r.text()).then(t=>{
+  var w={}; new Function('window', t)(w);
+  CIUDADES = w.dmZonas().map(z=>[z[0], z[1], z[2], z[3], z[5]]);
+  document.getElementById('ciudad').innerHTML=CIUDADES.map((c,i)=>
+   '<option value="'+i+'"'+(c[0]==='Ciudad de Buenos Aires'?' selected':'')+'>'+c[0]+
+   ' (\u00b1'+c[4]+' min)</option>').join('');
+  cargar();
+}).catch(()=>{ CIUDADES=[['Ciudad de Buenos Aires',-34.61,-58.38,-3,1]];
+  document.getElementById('ciudad').innerHTML='<option value="0">Ciudad de Buenos Aires</option>';
+  cargar(); });
 
 /* ---- sol ---- */
 function jdn(y,m,d){if(m<=2){y-=1;m+=12;}const A=Math.floor(y/100),B=2-A+Math.floor(A/4);
@@ -158,7 +163,7 @@ async function cargar(){
  const nn=parseInt(document.getElementById('nn').value,10)||28;
  const ciu=CIUDADES[parseInt(document.getElementById('ciudad').value,10)];
  const av=document.getElementById('aviso'); const pie=document.getElementById('pie');
- let N=null, quien='';
+ let N=null, quien='', motivo='';
  try{
   const supa=window.supabase.createClient(SU,SK,{auth:{persistSession:true,storageKey:'sb-sojvsbwpqdwjuvezdhby-auth-token'}});
   const {data}=await supa.auth.getSession();
@@ -167,12 +172,21 @@ async function cargar(){
    const r=await fetch(SU+'/rest/v1/sleep_diary?patient_email=eq.'+encodeURIComponent(quien)+
     '&order=diary_date.desc&limit='+nn+'&select=*',
     {headers:{apikey:SK,Authorization:'Bearer '+data.session.access_token}});
-   if(r.ok){const f=await r.json(); if(f&&f.length) N=f.slice().reverse();}
-  }
- }catch(e){ console.warn(e); }
+   if(r.ok){const f=await r.json(); if(f&&f.length) N=f.slice().reverse(); else motivo='sin-noches';}
+   else motivo='HTTP '+r.status;
+  } else { motivo='sin-sesion'; }
+ }catch(e){ motivo=String((e&&e.message)||e); console.warn(e); }
  if(!N){ N=demo(nn);
-  av.innerHTML='<div class="aviso">Sin sesi\u00f3n iniciada o sin noches cargadas: se muestran <b>datos de ejemplo</b>. '+
-   'Entr\u00e1 primero a <b>app.dormetria.com</b> con tu cuenta y volv\u00e9 a esta p\u00e1gina.</div>';
+  var pista='';
+  if(motivo==='sin-sesion'){
+   pista='<b>No encuentro tu sesi\u00f3n.</b> La causa m\u00e1s com\u00fan: si us\u00e1s Dormetria como '+
+    'app instalada en la pantalla de inicio, esa app y Safari <b>no comparten los datos de '+
+    'sesi\u00f3n</b>. Abr\u00ed <b>app.dormetria.com</b> en Safari, inici\u00e1 sesi\u00f3n ah\u00ed, y volv\u00e9 a esta '+
+    'p\u00e1gina en la misma pesta\u00f1a.';
+  } else if(motivo==='sin-noches'){
+   pista='<b>Tu sesi\u00f3n est\u00e1 bien</b> ('+quien+') pero no encontr\u00e9 noches cargadas.';
+  } else if(motivo){ pista='<b>La consulta fall\u00f3:</b> '+motivo; }
+  av.innerHTML='<div class="aviso">'+pista+'<br><br>Mientras tanto, <b>datos de ejemplo</b>.</div>';
   pie.textContent='Datos de ejemplo.';
  }else{
   av.innerHTML='';
@@ -182,5 +196,4 @@ async function cargar(){
 }
 document.getElementById('ciudad').onchange=cargar;
 document.getElementById('nn').onchange=cargar;
-cargar();
 </script></body></html>
