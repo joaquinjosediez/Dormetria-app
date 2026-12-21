@@ -229,6 +229,165 @@
     return SIN_COBERTURA.indexOf(String(pais||'').toUpperCase()) >= 0;
   }
 
+  // ════════════════════════════════════════════════════════════════
+  // ADIVINAR LA ZONA SIN QUE LA PERSONA HAGA NADA
+  //
+  // Dos caminos, y ninguno de los dos GUARDA lo que adivina: los dos
+  // proponen y alguien confirma. Una provincia equivocada no se nota
+  // mirando el actograma —la franja de luz se ve igual de prolija— y
+  // es peor que no tener ninguna.
+  // ════════════════════════════════════════════════════════════════
+
+  // ── 1. El huso horario del dispositivo. Gratis y sin permiso ─────
+  //
+  // Intl ya está en todos los navegadores y no pide nada. El problema
+  // es que la base IANA NO tiene una zona por provincia:
+  //
+  //   America/Argentina/Cordoba    → 8 provincias del centro y el NE
+  //   America/Argentina/Catamarca  → Catamarca y Chubut, a 1.800 km
+  //   America/Argentina/Buenos_Aires → CABA, la provincia… y además es
+  //     lo que muchos teléfonos ponen por defecto para todo el país
+  //
+  // Por eso cada entrada dice si es unívoca. Las que no lo son sirven
+  // para PRESELECCIONAR el desplegable, nunca para dar por cargado el
+  // dato: acertaría por casualidad en la mitad de los casos y fallaría
+  // con total confianza en la otra mitad.
+  var HUSOS = {
+    'America/Argentina/Buenos_Aires': ['Ciudad de Buenos Aires', false],
+    'America/Buenos_Aires':           ['Ciudad de Buenos Aires', false],
+    'America/Argentina/Cordoba':      ['Córdoba',                false],
+    'America/Argentina/Salta':        ['Salta',                  false],
+    'America/Argentina/Catamarca':    ['Catamarca',              false],
+    'America/Argentina/Jujuy':        ['Jujuy',                  true ],
+    'America/Argentina/Tucuman':      ['Tucumán',                true ],
+    'America/Argentina/La_Rioja':     ['La Rioja',               true ],
+    'America/Argentina/San_Juan':     ['San Juan',               true ],
+    'America/Argentina/San_Luis':     ['San Luis',               true ],
+    'America/Argentina/Mendoza':      ['Mendoza',                true ],
+    'America/Argentina/Rio_Gallegos': ['Santa Cruz',             true ],
+    'America/Argentina/Ushuaia':      ['Tierra del Fuego',       true ],
+    'America/Montevideo':             ['Uruguay',                true ],
+    'America/Santiago':               ['Chile · Centro (Santiago, Valparaíso)', false],
+    'America/Punta_Arenas':           ['Chile · Austral (Puerto Montt al sur)', true ]
+  };
+
+  // Devuelve {zona, univoco, huso} o null. `univoco` false significa:
+  // preseleccionalo, pero preguntá.
+  function dmZonaPorHuso(huso){
+    try{
+      var tz = huso || (Intl.DateTimeFormat().resolvedOptions().timeZone);
+      var h = HUSOS[tz];
+      if(!h) return null;
+      var z = dmZona(h[0]);
+      return z ? { zona:z, univoco:h[1], huso:tz } : null;
+    }catch(_){ return null; }
+  }
+
+  // ── 2. La zona más cercana a unas coordenadas ────────────────────
+  //
+  // El cálculo se hace ACÁ, contra nuestra propia tabla. No se consulta
+  // ningún servicio de geocodificación: mandar las coordenadas del
+  // domicilio de un paciente a un tercero sería una cesión de dato
+  // personal de salud que no necesitamos para dibujar una franja.
+  //
+  // Distancia en el plano con la longitud corregida por el coseno de la
+  // latitud. A estas distancias la diferencia contra la fórmula sobre la
+  // esfera es de kilómetros, y la zona mide cientos.
+  //
+  // ── POR QUÉ HAY QUE PASARLE EL PAÍS ──────────────────────────────
+  //
+  // El vecino más cercano no sabe de fronteras. Medido acá mismo, sin
+  // restringir el país:
+  //
+  //   Bariloche      → Chile · Austral  (Puerto Montt, a 141 km)
+  //   Mar del Plata  → Uruguay          (Montevideo, cruzando el río)
+  //
+  // Las dos respuestas son geográficamente razonables y clínicamente
+  // falsas, y nadie las detectaría mirando el actograma. Con el país
+  // puesto, Bariloche cae en Neuquén y Mar del Plata en Buenos Aires.
+  function dmZonaMasCercana(lat, lon, pais){
+    if(typeof lat !== 'number' || typeof lon !== 'number') return null;
+    var P = pais ? String(pais).toUpperCase() : null;
+    var mejor = null, dMin = Infinity;
+    for(var i = 0; i < ZONAS.length; i++){
+      var z = ZONAS[i];
+      if(P && z[4] !== P) continue;
+      var dy = (z[1] - lat);
+      var dx = (z[2] - lon) * Math.cos(lat*Math.PI/180);
+      var d = dy*dy + dx*dx;
+      if(d < dMin){ dMin = d; mejor = z; }
+    }
+    if(!mejor) return null;
+    var km = Math.round(Math.sqrt(dMin) * 111);
+    return {
+      zona: { nombre:mejor[0], lat:mejor[1], lon:mejor[2], tz:mejor[3],
+              pais:mejor[4], errorMin:mejor[5] },
+      km: km,
+      // Más de 600 km del aglomerado de referencia más cercano quiere
+      // decir que la persona no está en ninguna zona que conozcamos
+      // —otro país, el mar, un dato mal leído—. Ahí no se propone nada.
+      // El límite es amplio a propósito: en la Patagonia hay localidades
+      // a 500 km del aglomerado de su propia provincia y la respuesta
+      // sigue siendo la correcta. Lo que lo hace seguro no es el radio
+      // sino el país; sin país el radio no alcanzaría.
+      dentroDeCobertura: km <= 600
+    };
+  }
+
+  // De qué país es un huso horario. Se usa para acotar la búsqueda por
+  // cercanía antes de que cruce una frontera.
+  function dmPaisPorHuso(huso){
+    try{
+      var tz = huso || (Intl.DateTimeFormat().resolvedOptions().timeZone);
+      var h = HUSOS[tz];
+      if(h){ var z = dmZona(h[0]); if(z) return z.pais; }
+      if(/^America\/Argentina\//.test(tz)) return 'AR';
+      return null;
+    }catch(_){ return null; }
+  }
+
+  // ── 3. Preguntarle la ubicación al navegador ─────────────────────
+  //
+  // Precisión BAJA a propósito: necesitamos saber la provincia, no la
+  // cuadra. enableHighAccuracy prendería el GPS, tardaría más, gastaría
+  // batería y daría un dato más sensible del que hace falta.
+  //
+  // Las coordenadas NO salen de esta función: entra la posición, sale un
+  // nombre de provincia. Lo único que después se guarda en la base es
+  // ese nombre.
+  function dmUbicacionNavegador(cb, op){
+    op = op || {};
+    // El país sale de la ficha si está, y si no del huso horario del
+    // dispositivo. Sin país no se propone nada: una propuesta sin país
+    // puede cruzar la frontera y acertar de lejos con la provincia
+    // equivocada, que es el peor resultado posible.
+    var pais = op.pais || dmPaisPorHuso();
+    try{
+      if(!navigator.geolocation) return cb({ error:'sin-soporte' });
+      if(!pais) return cb({ error:'pais-desconocido' });
+      navigator.geolocation.getCurrentPosition(
+        function(p){
+          var r = dmZonaMasCercana(p.coords.latitude, p.coords.longitude, pais);
+          if(!r || !r.dentroDeCobertura) return cb({ error:'fuera-de-cobertura' });
+          cb({ zona:r.zona, km:r.km });
+        },
+        function(e){
+          cb({ error: e && e.code === 1 ? 'permiso-denegado'
+                    : e && e.code === 3 ? 'tardo-demasiado' : 'no-disponible' });
+        },
+        { enableHighAccuracy:false,
+          timeout: op.timeout || 9000,
+          maximumAge: 10*60*1000 }
+      );
+    }catch(_){ cb({ error:'no-disponible' }); }
+  }
+
+  window.DM_HUSOS           = HUSOS;
+  window.dmZonaPorHuso      = dmZonaPorHuso;
+  window.dmZonaMasCercana   = dmZonaMasCercana;
+  window.dmPaisPorHuso      = dmPaisPorHuso;
+  window.dmUbicacionNavegador = dmUbicacionNavegador;
+
   window.DM_ZONAS           = ZONAS;
   window.dmZonas            = dmZonas;
   window.dmZona             = dmZona;
