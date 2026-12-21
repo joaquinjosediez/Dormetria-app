@@ -32,7 +32,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer crossorigin="anonymous" onerror="window._chartFailed=true"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js" defer crossorigin="anonymous" onerror="console.warn('chartjs-adapter no cargó')"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3/dist/chartjs-plugin-annotation.min.js" defer crossorigin="anonymous"></script>
-<link rel="stylesheet" href="css/styles.css?v=stg318-2b39cf81">
+<link rel="stylesheet" href="css/styles.css?v=stg319-2b39cf81">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -1397,13 +1397,13 @@
 
 <!-- Modularización (paso 1): helpers de métricas de sueño en archivo aparte.
      Debe cargar ANTES del script principal para que sus funciones existan. -->
-<script src="js/dormetria-sleep-metrics.js?v=stg318-e49c20eb"></script>
-<script src="js/dormetria-motor-orientacion.js?v=stg318-b71206d1"></script>
-<script src="js/dormetria-summary-nuevo.js?v=stg318-e82cc1d4"></script>
-<script src="js/dormetria-render-resumen.js?v=stg318-6d21577d"></script>
-<script src="js/dormetria-tcci.js?v=stg318-a72b2624"></script>
-<script src="js/dormetria-tabla-orden.js?v=stg318-634bff20"></script>
-<script src="js/dormetria-motor-sugerencias.js?v=stg318-f660c354"></script>
+<script src="js/dormetria-sleep-metrics.js?v=stg319-e49c20eb"></script>
+<script src="js/dormetria-motor-orientacion.js?v=stg319-b71206d1"></script>
+<script src="js/dormetria-summary-nuevo.js?v=stg319-e82cc1d4"></script>
+<script src="js/dormetria-render-resumen.js?v=stg319-6d21577d"></script>
+<script src="js/dormetria-tcci.js?v=stg319-a72b2624"></script>
+<script src="js/dormetria-tabla-orden.js?v=stg319-634bff20"></script>
+<script src="js/dormetria-motor-sugerencias.js?v=stg319-f660c354"></script>
 <script>
 
 // Detect file:// protocol - CDN scripts won't load, show helpful message
@@ -1422,7 +1422,7 @@ if(window.location.protocol === 'file:'){
 
 // v20260520-final
 const SU='https://sojvsbwpqdwjuvezdhby.supabase.co';
-const APP_VERSION='stg318';
+const APP_VERSION='stg319';
 
 // BANNER DE STAGING. Esta copia apunta al MISMO proyecto de Supabase
 // que produccion: lo que se guarde aca toca datos de pacientes reales.
@@ -18092,46 +18092,17 @@ function showPVTReminderBanner(targetMins){
 }
 
 
-// ── Traza del test de alerta ───────────────────────────
-//
-// Tres veces seguidas el test falló y tres veces hubo que pedir la
-// consola. Esto lo cuenta solo: cada paso de pvtFinish deja una fila en
-// client_errors, que es la única tabla con INSERT abierto para anon.
-//
-// Es fire-and-forget y va envuelto en try: la traza NO puede ser el
-// motivo de que el test falle. Y son ~8 filas por test, no un log.
-//
-// TEMPORAL. Se saca cuando el problema esté cerrado — un diagnóstico que
-// se queda prendido para siempre es basura en una tabla clinica.
-function dmPvtTraza(paso, datos){
-  try{
-    const cuerpo = {
-      app_version: (typeof APP_VERSION!=='undefined') ? APP_VERSION : '?',
-      kind: 'pvt-traza',
-      message: String(paso),
-      stack: JSON.stringify(datos||{}).slice(0, 700),
-      source: 'pvtFinish',
-      screen: (function(){ try{ const x=document.querySelector('.screen.active'); return x?x.id:''; }catch(_){ return ''; } })(),
-      user_email: (typeof S!=='undefined' && S && S.user && S.user.email) || null,
-      user_agent: navigator.userAgent.slice(0,160)
-    };
-    fetch(SU + '/rest/v1/client_errors', {
-      method:'POST',
-      headers:{ 'apikey':SK, 'Authorization':'Bearer '+SK,
-                'Content-Type':'application/json', 'Prefer':'return=minimal' },
-      body: JSON.stringify(cuerpo), keepalive: true
-    }).catch(function(){});
-  }catch(_){}
-}
-window.dmPvtTraza = dmPvtTraza;
-
 async function pvtFinish(){
-  // Alias local y a prueba de ausencia. dmPvtTraza es una declaracion
-  // hoisteada del mismo bloque, asi que SIEMPRE esta... salvo que el
-  // bloque <script> se parta, que en este archivo ya paso. Si la traza
-  // faltara, pvtFinish lanzaria en su primera linea y el diagnostico
-  // seria la causa de la falla. Mismo criterio que el argumento de la
-  // traza del paso 3.
+  // TRAZA RETIRADA (mod319). Durante mod315-318 cada paso de esta
+  // funcion escribia una fila en client_errors para poder diagnosticar
+  // sin pedirle la consola a nadie. Sirvio: encontro "Can't find
+  // variable: CIRC_RT" con el stack completo en el primer intento.
+  //
+  // Se saca porque ya cumplio y porque un diagnostico prendido para
+  // siempre es basura acumulandose en una tabla clinica. Las llamadas
+  // quedan, apuntando a una funcion vacia: volver a encenderla es
+  // cambiar esta sola linea por la definicion, que esta en el commit
+  // de mod315.
   const _tz = (typeof dmPvtTraza === 'function') ? dmPvtTraza : function(){};
   _tz('1-entra', { reentrante: !!S.pvtFinishing, rts: (S.pvtRTs||[]).length,
                           dur: S.pvtDuration, hayUser: !!(S.user && S.user.email) });
@@ -26889,8 +26860,14 @@ async function finishDrivePVT(){
   const DEVICE_OFFSET=getDeviceOffset();
   const rawMean=Math.round(rts.reduce((a,b)=>a+b,0)/rts.length);
   const meanRT=Math.max(150,rawMean+DEVICE_OFFSET);
-  const lapses=rts.filter(r=>r>400).length+DG.crashes;
   const now=new Date(), testHour=now.getHours(), dur=DG.pvtDuration;
+  // EL MISMO UMBRAL QUE EL TEST COMUN. Aca habia un 400 ms fijo mientras
+  // el otro camino usaba 500: dos definiciones de "lapso" conviviendo en
+  // la misma tabla, y en la misma columna. Un paciente real guardo 52
+  // lapsos contados con 400 al lado de otro con 16 contados con 500.
+  // Son numeros que no se pueden comparar y nada lo decia.
+  const _UMBRAL_DRIVE = (typeof dmUmbralLapso==='function') ? dmUmbralLapso(dur) : 500;
+  const lapses=rts.filter(r=>r>_UMBRAL_DRIVE).length+DG.crashes;
   const circRef=typeof getCircRef==='function'?getCircRef(testHour,7):270;
   const deviation=meanRT-circRef;
   // Alert level based primarily on lapses (RT>500ms)
@@ -26912,14 +26889,29 @@ async function finishDrivePVT(){
         alert_level:level+' ('+dur+'min, conducción)',
         test_hour:testHour,
         prior_sleep_hours:S.pvtPriorSleep||null,
-        device_type:isMob2?'móvil':'web'
+        device_type:isMob2?'móvil':'web',
+        // Faltaban. Sin duration_min ni lapse_threshold_ms, una fila de
+        // este camino no se puede comparar con ninguna otra: no se sabe
+        // ni cuanto duro ni con que corte se contaron los lapsos.
+        duration_min:dur,
+        lapse_threshold_ms:_UMBRAL_DRIVE,
+        n_responses:rts.length
       };
       console.log('Drive save body:', JSON.stringify(saveBody));
-      const resp=await fetch(SU+'/rest/v1/pvt_tests',{
+      const _post=async(b)=>fetch(SU+'/rest/v1/pvt_tests',{
         method:'POST',
         headers:{'apikey':SK,'Authorization':await db._getAuthHeader(),'Content-Type':'application/json','Prefer':'return=minimal'},
-        body:JSON.stringify(saveBody)
+        body:JSON.stringify(b)
       });
+      let resp=await _post(saveBody);
+      if(resp.status===400||resp.status===404){
+        // Mismo reintento que el test comun: si la columna no existe
+        // todavia, se guarda sin ella antes que perder la fila entera.
+        const _b2=Object.assign({},saveBody);
+        delete _b2.duration_min; delete _b2.lapse_threshold_ms; delete _b2.n_responses;
+        console.warn('[PVT-drive] reintento sin columnas nuevas');
+        resp=await _post(_b2);
+      }
       console.log('Drive PVT save response:',resp.status);
       if(resp.ok||resp.status===201){
         // ── La misma verificación que el PVT principal ────────────────
