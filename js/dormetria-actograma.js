@@ -127,7 +127,15 @@
       var A = pos(a)*MIN, B = pos(b)*MIN;
       if(B <= A) B += MIN;
       if(tope && (B-A) > tope) return { x:0, w:0 };
-      return { x: X0 + A/MIN*W, w: (Math.min(B,MIN)-A)/MIN*W };
+      // El eje es fijo de mediodía a mediodía, así que la medianoche
+      // queda SIEMPRE exactamente al centro. El precio es que lo que
+      // pasa del mediodía siguiente no entra: quien se levanta 14:00 —un
+      // trabajador nocturno, un adolescente el domingo— perdía dos horas
+      // de sueño del dibujo sin que nada lo dijera.
+      //
+      // Se marca el corte. Un gráfico que esconde datos es peor que uno
+      // que se ve raro, porque el que se ve raro se pregunta.
+      return { x: X0 + A/MIN*W, w: (Math.min(B,MIN)-A)/MIN*W, cortado: B > MIN };
     };
 
     var defs = '', fondo = '', cuerpo = '';
@@ -186,6 +194,15 @@
         var t = tramo(a,b,tope);
         if(t.w > 0.15) cuerpo += '<rect x="'+t.x.toFixed(1)+'" y="'+(y+OF).toFixed(1)+
           '" width="'+t.w.toFixed(1)+'" height="'+AL.toFixed(1)+'" fill="'+f+'" rx="1.2"'+(extra||'')+'/>';
+        // Punta dentada contra el borde: la barra sigue más allá del
+        // mediodía y el eje se termina ahí.
+        if(t.cortado && t.w > 0.15){
+          var xb = X0 + W, h2 = AL/2, yc = y + OF + h2;
+          cuerpo += '<path d="M'+(xb-2.2).toFixed(1)+' '+(y+OF).toFixed(1)+
+                    ' L'+xb.toFixed(1)+' '+yc.toFixed(1)+
+                    ' L'+(xb-2.2).toFixed(1)+' '+(y+OF+AL).toFixed(1)+
+                    ' Z" fill="'+f+'"/>';
+        }
       };
       var cama = _min(e.bedtime), desp = _min(e.wake_time);
       var pie  = _min(e.get_up_time) != null ? _min(e.get_up_time) : desp;
@@ -205,9 +222,45 @@
       if(cama != null && desp != null) bar(cama + Math.min(lat,240), desp, pleno, '', 20*60);
       if(desp != null && pie != null && pie !== desp)
         bar(desp, pie, dmClaro(pleno, P.aclara+8), '', 6*60);
+      // ── Despertares nocturnos ────────────────────────────────
+      //
+      // Cortes dentro de la barra de sueño, desde awakening_detail, que
+      // es la MISMA fuente de la que sale el conteo del pilar de
+      // fragmentación. Si el dibujo saliera de la columna resumen y el
+      // puntaje del detalle, el paciente vería tres cortes y leería
+      // "cinco despertares", y tendría razón en desconfiar de los dos.
+      try{
+        var det = e.awakening_detail;
+        if(typeof det === 'string' && det) det = JSON.parse(det);
+        if(Array.isArray(det)) det.forEach(function(a){
+          var t0 = _min(a && (a.time || a.start || a.hora));
+          var dd = parseInt(a && (a.duration || a.dur || a.minutos), 10);
+          if(t0 == null) return;
+          bar(t0, t0 + Math.max(6, Math.min(isNaN(dd)?10:dd, 240)),
+              '#FFFFFF', ' stroke="#ea580c" stroke-width="0.4"', 245);
+        });
+      }catch(_){}
+
       // Siesta: el MISMO verde que el sueño nocturno, sin contorno.
+      // Todas, no solo la primera: el diario infantil guarda varias.
+      var hechas = false;
+      try{
+        var nd2 = e.naps_detail || e.nap_detail;
+        if(typeof nd2 === 'string' && nd2) nd2 = JSON.parse(nd2);
+        if(Array.isArray(nd2) && nd2.length){
+          nd2.forEach(function(n){
+            var s0 = _min(n && (n.start || n.inicio));
+            var f0 = _min(n && (n.end || n.fin));
+            var du = parseInt(n && (n.duration || n.dur), 10);
+            if(s0 == null) return;
+            var fin = (f0 != null) ? f0 : s0 + (isNaN(du) ? 30 : Math.min(du,300));
+            bar(s0, fin, P.sue, '', 305);
+            hechas = true;
+          });
+        }
+      }catch(_){}
       var ns = _min(e.nap_start), nd = parseInt(e.nap_minutes,10);
-      if(ns != null && nd > 0) bar(ns, ns+Math.min(nd,300), P.sue, '', 305);
+      if(!hechas && ns != null && nd > 0) bar(ns, ns+Math.min(nd,300), P.sue, '', 305);
       var ef = _min(e.exercise_end), em = parseInt(e.exercise_mins,10);
       if(ef != null && em > 0) bar(ef - Math.min(em,240), ef, P.ejer, '', 245);
       cuerpo += '<line x1="'+X0+'" y1="'+(y+FY)+'" x2="'+(X0+W)+'" y2="'+(y+FY)+
@@ -270,11 +323,28 @@
              (libre?'700':'400')+'">'+et+'</text>';
     });
 
+    // ── Filas que se pueden tocar ────────────────────────────────
+    //
+    // El actograma anterior abría el detalle de la noche al tocar su
+    // fila, y eso no se podía perder en el cambio: es la única forma
+    // de llegar al comentario que el paciente escribió esa noche.
+    //
+    // Van al final, transparentes y por encima de todo, para que el
+    // toque no dependa de haber acertado una barra de 4 px de alto.
+    var toque = '';
+    if(op.onFila){
+      N.forEach(function(e,i){
+        toque += '<rect x="'+X0+'" y="'+(i*FY).toFixed(1)+'" width="'+W+'" height="'+FY.toFixed(1)+
+                 '" fill="transparent" style="cursor:pointer" onclick="'+op.onFila+'('+i+',event)">'+
+                 '<title>'+String(e.diary_date||'')+'</title></rect>';
+      });
+    }
+
     return '<svg viewBox="0 -20 '+(X0+W+12)+' '+(alto+28)+'" xmlns="http://www.w3.org/2000/svg" '+
            'style="display:block;width:100%;height:auto">'+
            '<defs>'+defs+'</defs>'+ fondo + rejilla + cuerpo +
            '<rect x="'+X0+'" y="0" width="'+W+'" height="'+alto+'" fill="none" '+
-           'stroke="#cbd5e1" stroke-width="0.5"/>'+ prom + rot +'</svg>';
+           'stroke="#cbd5e1" stroke-width="0.5"/>'+ prom + rot + toque +'</svg>';
   }
 
   // Texto de los promedios, para poner debajo del dibujo.

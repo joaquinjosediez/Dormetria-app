@@ -141,13 +141,18 @@ r.ok(/const napsPorNoche=sorted\.map/.test(html),
      'se recolectan todas, no solo la primera');
 r.ok(/_maxNaps/.test(html),
      'y se arma un dataset por cada posición de siesta');
-const bloqueDr = html.slice(html.indexOf('const drNapBars=sorted.map'),
-                            html.indexOf('const drNapBars=sorted.map') + 900);
-r.ok(/if\(!salidas\.length && e\.nap_start/.test(bloqueDr),
+// mod327: el actograma del profesional dejó de ser un Chart.js aparte
+// y pasó a ser el MISMO SVG que el del paciente, así que la regla ya no
+// se controla en dos bloques distintos: se controla una vez, donde
+// ahora vive. El detalle manda sobre la columna resumen, y las dos
+// fuentes no se suman —sumarlas contaba la misma siesta dos veces.
+const _modActo28 = require('fs').readFileSync(
+  require('path').join(C.RAIZ,'js','dormetria-actograma.js'),'utf8');
+r.ok(/naps_detail \|\| e\.nap_detail/.test(_modActo28),
+     'el actograma lee el detalle de siestas');
+r.ok(/if\(!hechas && ns != null && nd > 0\)/.test(_modActo28),
      'en la vista del profesional el detalle manda sobre las columnas');
-// Empujar los dos daba tres barras: las dos reales más una falsa que duraba
-// lo que las dos juntas.
-r.ok(bloqueDr.indexOf('Siestas:') < bloqueDr.indexOf('e.nap_start'),
+r.ok(/hechas = true;/.test(_modActo28),
      'y ya no se suman las dos fuentes a la vez');
 
 r.cerrar('La siesta de un lactante no es un extra: es la mitad de por qué su sueño alcanza.');

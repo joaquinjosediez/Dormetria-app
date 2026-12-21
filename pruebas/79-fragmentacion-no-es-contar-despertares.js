@@ -53,7 +53,14 @@ r.seccion('El dibujo y el puntaje salen de los mismos despertares:');
 r.ok(/function dmFragDatos\(/.test(app), 'hay una reconciliación de las dos fuentes');
 r.ok(/awk = Math\.max\(awk, det\.length\)/.test(app),
      'y se toma el PEOR de los dos conteos, no el de la columna');
-r.ok(/_awakeningsByRow/.test(app) && /awakening_detail/.test(app),
+// mod327: el actograma pasó al SVG de js/dormetria-actograma.js, y los
+// cortes salen de ahí. La fuente tiene que seguir siendo la MISMA que
+// la del puntaje: si el dibujo saliera de la columna resumen y el
+// puntaje del detalle, el paciente vería tres cortes, leería "cinco
+// despertares", y tendría razón en desconfiar de los dos.
+const _modActo = require('fs').readFileSync(
+  require('path').join(C.RAIZ,'js','dormetria-actograma.js'),'utf8');
+r.ok(/var det = e\.awakening_detail;/.test(_modActo) && /awakening_detail/.test(app),
      'que es la misma fuente de la que el actograma dibuja los cortes');
 // El subtítulo de la tarjeta tiene que salir de esos mismos números.
 r.ok(/const _fd=dmFragDatos\(e\); _awakSum\+=_fd\.awk/.test(app),

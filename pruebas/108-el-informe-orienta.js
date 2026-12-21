@@ -51,9 +51,15 @@ r.seccion('2 · El actograma, con todo lo del diario:');
        'y las noches con menstruación, con la misma función que la app');
   r.ok(/e\.day_type==='free'/.test(fn),
        'y marca el fin de semana y los días libres  · es donde se ve el jet lag social');
-  r.ok(/forma==='tri'/.test(fn) && /forma==='rombo'/.test(fn),
-       'las marcas puntuales usan FORMAS distintas, no sólo colores');
-  r.ok(/para que se distingan impresas en blanco y negro/.test(fn),
+  // mod327: el ejercicio pasó de triangulito a BARRA, porque el
+  // triángulo no decía cuánto duró y en el teléfono no se veía.
+  r.ok(/fill\(P\.ejer\);\s*\n\s*barra\(_ef - Math\.min\(_em,240\), _ef/.test(fn),
+       'el ejercicio se dibuja como barra, con su duración');
+  // Cafeína y alcohol siguen siendo marcas: no tienen duración
+  // registrada, así que una barra mentiría sobre su extensión.
+  r.ok(/forma==='rombo'/.test(fn) && /doc\.circle\(cx, cy/.test(fn),
+       'cafeína y alcohol usan FORMAS distintas, no sólo colores');
+  r.ok(/para que se\s*\n?\s*\/\/\s*distingan impresas en blanco y negro/.test(fn),
        '  con el motivo: el informe se imprime');
 }
 
@@ -65,13 +71,26 @@ r.seccion('3 · El promedio de acostarse no cae al mediodía:');
   const i = app.indexOf('function dmActogramaPdf');
   const j = app.indexOf('window.dmActogramaPdf', i);
   const fn = app.slice(i, j);
-  r.ok(/Math\.atan2\(sy\/n, sx\/n\)/.test(fn), 'se promedia como ángulo');
-  r.ok(/el promedio aritmético de\s*\n?\s*\/\/ 23:30 y 00:30 da 12:00/.test(fn),
-       '  con el motivo escrito');
-
-  // Ejecutado: dos noches a cada lado de la medianoche.
+  // mod327: la cuenta ya no vive acá. El PDF llama a la MISMA función
+  // que el actograma de pantalla (dmEstadisticaHoraria), que es donde
+  // está el atan2. Tener la cuenta dos veces es como empezaron a
+  // divergir los tres actogramas de esta app.
+  r.ok(/dmEstadisticaHoraria\(noches\.map/.test(fn),
+       'el PDF usa la misma estadística circular que la pantalla');
+  const _mod = require('fs').readFileSync(
+    require('path').join(C.RAIZ,'js','dormetria-actograma.js'),'utf8');
+  r.ok(/Math\.atan2\(cy, cx\)/.test(_mod), 'y esa función promedia como ángulo');
+  r.ok(/sdRad = Math\.sqrt\(-2\*Math\.log/.test(_mod), 'y devuelve también el desvío');
+  // Ejecutado: dos noches a cada lado de la medianoche. Se le inyecta
+  // el módulo de verdad, no un doble: lo que se quiere comprobar es que
+  // el informe y la pantalla den el MISMO número.
+  const _w = {};
+  new Function('window', _mod)(_w);
   const dibujar = new Function('window','dmFilaActograma','dmEsPeriodo',
-    fn + '; return dmActogramaPdf;')({}, d => String(d), () => false);
+    'dmEstadisticaHoraria','DM_ACTO_PALETA','dmActoClaro',
+    fn + '; return dmActogramaPdf;')(
+      {}, d => String(d), () => false,
+      _w.dmEstadisticaHoraria, _w.DM_ACTO_PALETA, _w.dmActoClaro);
   // El jsPDF de VERDAD. Un doble hecho a mano aprueba cualquier metodo
   // que yo invente y se rompe con los que existen: esta misma prueba
   // fallo al agregar getTextWidth, que jsPDF tiene desde siempre.
@@ -94,27 +113,47 @@ r.ok(/Líneas punteadas: hora promedio de acostarse/.test(app),
   // van como \\u00fa y buscar "\u00faltima" no encuentra "\\u00faltima".
   // Comparar contra lo que el navegador va a mostrar, no contra como
   // quedo escrito.
+  // Desde mod327 los colores de la referencia se calculan desde la
+  // paleta del actograma en vez de estar escritos a mano, asi que la
+  // tabla ya no es un literal: se evalua CON los ayudantes en alcance.
+  // Es justamente lo que se queria —que la referencia no pueda nombrar
+  // un color que el dibujo dejo de usar— y la prueba tiene que seguirlo.
+  const _w = {};
+  new Function('window', require('fs').readFileSync(
+    require('path').join(C.RAIZ,'js','dormetria-actograma.js'),'utf8'))(_w);
   const i = app.indexOf('const _REFS = [');
-  const REFS = new Function('return ' + app.slice(app.indexOf('[', i),
-                                                  app.indexOf('];', i) + 1))();
+  const _ayud = app.slice(app.lastIndexOf("const _P = ", i), i);  // va ANTES de _REFS
+  const REFS = new Function('DM_ACTO_PALETA','dmActoClaro',
+    _ayud + 'return ' + app.slice(app.indexOf('[', i), app.indexOf('];', i) + 1)
+  )(_w.DM_ACTO_PALETA, _w.dmActoClaro);
   const etiquetas = REFS.map(x => x[2]);
   r.ok(REFS.length >= 9, 'hay ' + REFS.length + ' referencias');
   // 'período menstrual', no 'noche con menstruación': es el término que
   // usa el profesional y el que figura en la historia clínica.
-  ['dormido', 'acostado/a sin dormir (latencia)', 'despierto/a en la cama',
+  ['dormido (de noche y en siestas)', 'acostado/a sin dormir (latencia)', 'despierto/a en la cama',
    'per\u00edodo menstrual',
-   'pantallas antes de acostarse', 'fin del ejercicio', '\u00faltima cafe\u00edna',
+   'pantallas antes de acostarse', 'ejercicio (ancho = duraci\u00f3n)', '\u00faltima cafe\u00edna',
    '\u00faltimo alcohol', 'noche que termina en ma\u00f1ana libre'
   ].forEach(function(t){
     r.ok(etiquetas.indexOf(t) >= 0, 'nombra "' + t + '"');
   });
-  // La siesta en el PDF tiene que ser del MISMO color que en la app.
+  // La siesta tiene que ser del MISMO color que en la app. Desde
+  // mod327 ese color es el verde del sueño nocturno —pedido explícito:
+  // si la siesta tiene color propio, deja de leerse como sueño de un
+  // vistazo— y lo que se controla ahora es que salga de la PALETA, no
+  // que sea un hexadecimal en particular. Escrito a mano, esta prueba
+  // volvía a quedarse vieja en el próximo cambio de color.
   const _si = app.indexOf('function dmActogramaPdf');
   const _fn = app.slice(_si, app.indexOf('window.dmActogramaPdf', _si));
-  r.ok(/doc\.setFillColor\(24,95,165\);\s*\n\s*if\(Array\.isArray\(det\)/.test(_fn),
-       'la siesta se dibuja en el azul de la app (#185fa5), no en verde');
-  r.ok(/\['barra',\[24,95,165\],\s*'siesta'\]/.test(app),
-       '  y la referencia usa el mismo azul');
+  r.ok(/fill\(P\.sue\);\s*\n\s*if\(Array\.isArray\(det\)/.test(_fn),
+       'la siesta usa el verde del sueño, de la paleta compartida');
+  const _rgbSue = REFS.filter(x => /^dormido/.test(x[2]))[0];
+  const _h = String(_w.DM_ACTO_PALETA.sue).replace('#','');
+  r.ok(_rgbSue && _rgbSue[1].join(',') ===
+       [parseInt(_h.slice(0,2),16),parseInt(_h.slice(2,4),16),parseInt(_h.slice(4,6),16)].join(','),
+       '  y la referencia nombra ese mismo color, no uno escrito aparte');
+  r.ok(/dormido \(de noche y en siestas\)/.test(app),
+       '  y dice que ese verde incluye las siestas');
   r.ok(etiquetas.every(t => t.length > 5),
        '  ninguna abreviada  \u00b7 la mas corta: "' +
        etiquetas.slice().sort((a,b)=>a.length-b.length)[0] + '"');

@@ -143,6 +143,13 @@ assert.equal((app.match(/function dmActoPreview/g)||[]).length, 1,
   'hay más de una función que dibuja el actograma nuevo');
 assert.ok(/dmActoPreview\(sorted, 'pat-acto-nuevo', S\.user\)/.test(app),
   'el diario del paciente no llama a dmActoPreview con su propio usuario');
+// El actograma se dibuja ANTES del control de Chart.js. Después, una
+// CDN caída —de una librería que el actograma no usa— lo borraba de la
+// pantalla justo en la conexión mala donde más importa que algo se vea.
+const _iPat = app.indexOf("dmActoPreview(sorted, 'pat-acto-nuevo'");
+const _iChart = app.indexOf("if(typeof Chart==='undefined')");
+assert.ok(_iPat > -1 && _iChart > -1 && _iPat < _iChart,
+  'el actograma se dibuja después de comprobar Chart.js y desaparece si esa CDN falla');
 
 // ── Y el panel usa la provincia DEL PACIENTE ────────────────────────
 // Pasar S.user acá le dibujaría a un paciente de Ushuaia el amanecer de
@@ -173,11 +180,21 @@ assert.ok(/fill="#7C3AED"/i.test(apagado),
 // todo lo de la capa de luz: antes estaba acá nada más, y la tarjeta
 // que le pide la provincia al paciente se publicó igual, prometiendo un
 // dibujo que en producción no existía.
-assert.ok(/function dmCapaDeLuzDisponible\(\)\{[\s\S]{0,200}slice\(0,3\) === 'stg'/.test(app),
-  'la compuerta de la capa de luz no mira la versión');
-const iPrev = app.indexOf('function dmActoPreview');
-assert.ok(/if\(!dmCapaDeLuzDisponible\(\)\) return;/.test(app.slice(iPrev, iPrev+600)),
-  'dmActoPreview no está limitada a staging');
+// mod327: el actograma nuevo ES el actograma, también en producción.
+// La compuerta quedó devuelta en true y se borra junto con el resto.
+assert.ok(/function dmCapaDeLuzDisponible\(\)\{ return true; \}/.test(app),
+  'la compuerta de la capa de luz dejó de estar abierta');
+// Y entonces el actograma viejo de Chart.js no puede seguir ahí: dos
+// dibujos del mismo dato es como nacieron los tres que ya hubo.
+assert.ok(app.indexOf("getElementById('diary-chart-actogram')") === -1,
+  'quedó el lienzo del actograma viejo del paciente');
+assert.ok(app.indexOf("getElementById('dr-acto-chart')") === -1,
+  'quedó el lienzo del actograma viejo del profesional');
+// Tocar una fila tiene que seguir abriendo esa noche: era la única
+// forma de llegar al comentario que el paciente escribió.
+assert.ok(/function dmActoFilaPat/.test(app) && /function dmActoFilaDr/.test(app),
+  'se perdió el tocar una fila para ver el detalle de esa noche');
+assert.ok(/dmVerNotaNoche\(n, ev\)/.test(app), 'la fila no abre la nota de esa noche');
 
 
 // ── 8. El blanco de pantallas solo donde hay noche pintada ──────────

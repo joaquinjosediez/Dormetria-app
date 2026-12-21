@@ -32,7 +32,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer crossorigin="anonymous" onerror="window._chartFailed=true"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js" defer crossorigin="anonymous" onerror="console.warn('chartjs-adapter no cargó')"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3/dist/chartjs-plugin-annotation.min.js" defer crossorigin="anonymous"></script>
-<link rel="stylesheet" href="css/styles.css?v=mod326-2b39cf81">
+<link rel="stylesheet" href="css/styles.css?v=mod327-2b39cf81">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -1397,15 +1397,15 @@
 
 <!-- Modularización (paso 1): helpers de métricas de sueño en archivo aparte.
      Debe cargar ANTES del script principal para que sus funciones existan. -->
-<script src="js/dormetria-sleep-metrics.js?v=mod326-e49c20eb"></script>
-<script src="js/dormetria-motor-orientacion.js?v=mod326-b71206d1"></script>
-<script src="js/dormetria-summary-nuevo.js?v=mod326-e82cc1d4"></script>
-<script src="js/dormetria-render-resumen.js?v=mod326-6d21577d"></script>
-<script src="js/dormetria-tcci.js?v=mod326-a72b2624"></script>
-<script src="js/dormetria-tabla-orden.js?v=mod326-634bff20"></script>
-<script src="js/dormetria-motor-sugerencias.js?v=mod326-f660c354"></script>
-<script src="js/dormetria-ubicacion.js?v=mod326-4b60629c"></script>
-<script src="js/dormetria-actograma.js?v=mod326-c69b1f69"></script>
+<script src="js/dormetria-sleep-metrics.js?v=mod327-e49c20eb"></script>
+<script src="js/dormetria-motor-orientacion.js?v=mod327-b71206d1"></script>
+<script src="js/dormetria-summary-nuevo.js?v=mod327-e82cc1d4"></script>
+<script src="js/dormetria-render-resumen.js?v=mod327-6d21577d"></script>
+<script src="js/dormetria-tcci.js?v=mod327-a72b2624"></script>
+<script src="js/dormetria-tabla-orden.js?v=mod327-634bff20"></script>
+<script src="js/dormetria-motor-sugerencias.js?v=mod327-f660c354"></script>
+<script src="js/dormetria-ubicacion.js?v=mod327-4b60629c"></script>
+<script src="js/dormetria-actograma.js?v=mod327-404871a2"></script>
 <script>
 
 // Detect file:// protocol - CDN scripts won't load, show helpful message
@@ -1424,7 +1424,7 @@ if(window.location.protocol === 'file:'){
 
 // v20260520-final
 const SU='https://sojvsbwpqdwjuvezdhby.supabase.co';
-const APP_VERSION='mod326';
+const APP_VERSION='mod327';
 
 // ─── PWA: registro del service worker e instalación ───
 // ─── PUSH TERCIARIZADO (OneSignal) ────────────────────────────────────────
@@ -15314,8 +15314,8 @@ async function showDiaryTab_(tab){
       // ══════════════════════════════════════════════════════════════
       // GRAFICOS · marcado nuevo, el del prototipo.
       // Se conservan todos los id (score-panel-wrap, diary-pillar-bars,
-      // diary-clinical-metrics, diary-chart-actogram, pat-acto-inner,
-      // pat-acto-regla, diary-habits-slot, diary-ciclo-slot) porque el resto
+      // diary-clinical-metrics, pat-acto-nuevo, pat-acto-ciudad,
+      // diary-habits-slot, diary-ciclo-slot) porque el resto
       // del codigo escribe ahi. Lo que cambia es la envoltura.
       // ══════════════════════════════════════════════════════════════
       cont.innerHTML =
@@ -15337,18 +15337,12 @@ async function showDiaryTab_(tab){
         <div class="dm-sec">Actograma</div>
         <div class="dm-ayuda2">Cada fila es una noche, la medianoche al centro. Tocá una para ver el detalle y lo que escribiste.</div>
         <div class="dm-acto-caja">
-          <div id="pat-acto-inner"><canvas id="diary-chart-actogram" aria-label="Actograma" style="min-width:340px"></canvas></div>
-          <div id="pat-acto-regla" style="position:sticky;bottom:0;background:#fff;padding-top:2px"></div>
-          <div id="pat-acto-ciudad"></div>
+          <!-- El actograma es el SVG de js/dormetria-actograma.js. El
+               lienzo de Chart.js queda fuera del DOM: su codigo sigue
+               abajo sin ejecutarse y se borra en la limpieza, que es
+               una cirugia de 400 lineas y no se mezcla con esta. -->
           <div id="pat-acto-nuevo"></div>
-        </div>
-        <div class="dm-refs">
-          <span><i style="background:#1a4a3a"></i>Sueño nocturno</span>
-          <span><i style="background:#185fa5"></i>Siesta</span>
-          <span><i style="background:rgba(26,74,58,.25)"></i>En cama sin dormir</span>
-          <span><i style="background:#16a34a;height:3px"></i>🏃 Ejercicio</span>
-          <span><i style="background:#7c3aed;height:3px"></i>📱 Pantallas</span>
-          <span>📝 Comentario de esa noche</span>
+          <div id="pat-acto-ciudad"></div>
         </div>
 
         <button class="dm-plegar" onclick="dmPlegar(this)" aria-expanded="true">
@@ -15367,26 +15361,34 @@ async function showDiaryTab_(tab){
       setTimeout(()=>{
         try{
         console.log('[GRAFICOS] setTimeout corriendo. Chart=',typeof Chart,'entries=',entries.length);
-        if(typeof Chart==='undefined'){
-          console.error('[GRAFICOS] Chart.js NO cargó');
-          const wrap=document.getElementById('diary-chart-actogram')?.parentElement?.parentElement;
-          if(wrap) wrap.innerHTML='<div style="padding:20px;text-align:center;color:rgba(255,255,255,.82);font-size:13px">⚠️ Los gráficos no se pudieron cargar. Verificá tu conexión a internet.</div>';
-          return;
-        }
-        killChart('ds');killChart('dm');killChart('acto');killChart('dp');
         // Se grafican todas las noches con horarios; las que quedan fuera de
         // los promedios se distinguen por el color, no se esconden.
         const sorted=[...entries].filter(e=>e.bedtime && e.wake_time).sort((a,b)=>a.diary_date>b.diary_date?1:-1);
         const actoLabels=sorted.map(e=>dmFilaActograma(e.diary_date));
-        // La sugerencia de la ciudad va debajo de ESTE actograma, que es
-        // donde se ve para que sirve.
-        try{ if(typeof dmSugerirCiudad==='function') setTimeout(function(){ dmSugerirCiudad('pat-acto-ciudad'); }, 60); }catch(_){}
-        // Vista previa del actograma nuevo. Solo dibuja en staging.
-        // Se guardan las noches para poder redibujar cuando se apaga o
-        // se enciende la capa de luz, sin volver a consultar nada.
+
+        // ── El actograma, ANTES de mirar si Chart.js cargó ──────────
+        //
+        // El actograma es un SVG propio y no usa Chart.js. Dibujarlo
+        // después del control de abajo lo hacía desaparecer cuando
+        // fallaba la CDN de una librería que no necesita: justo en la
+        // conexión mala donde más importa que algo se vea.
+        //
+        // Se guardan las noches para redibujar al apagar la capa de luz
+        // y para que tocar una fila encuentre su noche.
         window._dmActoNochesPat = sorted;
         try{ if(typeof dmActoPreview==='function')
-          setTimeout(function(){ dmActoPreview(sorted, 'pat-acto-nuevo', S.user); }, 80); }catch(_){}
+          setTimeout(function(){ dmActoPreview(sorted, 'pat-acto-nuevo', S.user); }, 20); }catch(_){}
+        // La sugerencia de la provincia va debajo del actograma, que es
+        // donde se ve para qué sirve.
+        try{ if(typeof dmSugerirCiudad==='function') setTimeout(function(){ dmSugerirCiudad('pat-acto-ciudad'); }, 60); }catch(_){}
+
+        if(typeof Chart==='undefined'){
+          console.error('[GRAFICOS] Chart.js NO cargó');
+          const wrap=document.getElementById('diary-pillar-bars');
+          if(wrap) wrap.innerHTML='<div style="padding:20px;text-align:center;color:rgba(255,255,255,.82);font-size:13px">⚠️ Algunos gráficos no se pudieron cargar. Verificá tu conexión a internet. Tu actograma sí se ve.</div>';
+          return;
+        }
+        killChart('ds');killChart('dm');killChart('acto');killChart('dp');
         const weekendRows=sorted.map((e,i)=>{const d=new Date(e.diary_date+'T12:00:00');const isFreeDay=e.day_type==='free';const isWeekend=d.getDay()===0||d.getDay()===6;return(isFreeDay||isWeekend)?i:null;}).filter(i=>i!==null);
         // Noches con período menstrual (marcador en notes)
         const periodNights=sorted.map((e,i)=>dmEsPeriodo(e)?i:null).filter(i=>i!==null);
@@ -15479,317 +15481,23 @@ async function showDiaryTab_(tab){
         const bedOffsets=_bedOffsP;
         const wakeOffsets=_wakeOffsP;
         try{
-        let ctxA=document.getElementById('diary-chart-actogram');
-        console.log('[GRAFICOS] ctxA=',!!ctxA,'sorted.length=',sorted.length);
-        if(ctxA){
-          // Store stats for afterDraw
-          ctxA._bedStats=bedStats; ctxA._wakeStats=wakeStats; ctxA._weekendRows=weekendRows;
-          // Despertares por fila (parsed JSON desde awakening_detail) — para barras interrumpidas
-          ctxA._awakeningsByRow=sorted.map(e=>{
-            if(!e.awakening_detail) return [];
-            try{
-              const arr=typeof e.awakening_detail==='string'?JSON.parse(e.awakening_detail):e.awakening_detail;
-              if(!Array.isArray(arr)) return [];
-              return arr.map(a=>({
-                offset: a.time? timeToOffset(a.time.slice(0,5)) : null,
-                dur: parseFloat(a.duration)||0   // en minutos
-              })).filter(a=>a.offset!=null && a.dur>0);
-            }catch(_e){ return []; }
-          });
-          // Mostrar leyenda de menstruación si hay noches marcadas
-          if(hasPeriodData){ const pl=document.getElementById('acto-period-legend'); if(pl) pl.style.display='inline'; }
-          // Hábitos/fantasmas por fila — mismo sistema que el panel profesional
-          const EX_HOUR_P={morning:9,afternoon:15,evening:19.5,late:22};
-          ctxA._habitRows=sorted.map((e,_hi)=>({
-            latency:(e.sleep_latency_mins!=null&&e.sleep_latency_mins>0)?parseInt(e.sleep_latency_mins):null,
-            bedOffset:sleepBarData[_hi]?sleepBarData[_hi][0]:null,
-            wakeOff:sleepBarData[_hi]?sleepBarData[_hi][1]:null,
-            getUpOff:e.get_up_time?timeToOffset(e.get_up_time.slice(0,5)):null,
-            exercise:e.exercise_mins>0?e.exercise_mins:null,
-            exerciseTime:e.exercise_time||null,
-            exerciseLate:e.exercise_time==='late',
-            caffeine:e.coffee_cups>0?e.coffee_cups:null,
-            alcohol:e.alcohol_drinks>0?e.alcohol_drinks:null,
-            screens:e.screen_minutes>0?e.screen_minutes:null
-          }));
-          const chartH=Math.max(220,sorted.length*15+100);
-          // El alto va al contenedor interno: es lo que Chart.js mide. Si se lo
-          // pone solo al canvas, el grafico se encoge para entrar en la caja
-          // recortada y las filas quedan aplastadas.
-          const _innerP=document.getElementById('pat-acto-inner');
-          if(_innerP) _innerP.style.height=chartH+'px';
-          ctxA.style.height=chartH+'px';ctxA.height=chartH;
-          (function(){try{if(S.charts.acto)S.charts.acto.destroy();}catch(_){}})(),S.charts.acto=new Chart(ctxA,{
-            type:'bar',
-            data:{
-              labels:actoLabels,
-              datasets:[
-                {label:'Sueño nocturno',grouped:false,data:sleepBarData,backgroundColor:sleepBarColors,borderColor:sleepBarBorders,borderWidth:1,borderRadius:3,borderSkipped:false},
-                {label:'Siesta',data:napBarData,backgroundColor:'#185fa5aa',borderColor:'#185fa5',borderWidth:1,borderRadius:3,grouped:false,borderSkipped:false}
-              ].concat(
-                // Segunda y tercera siesta del día, cada una en su dataset.
-                Array.from({length:Math.max(0,_maxNaps-1)}, function(_,k){
-                  return {label:'Siesta '+(k+2), data:napsPorNoche.map(n=>n[k+1]||null),
-                          backgroundColor:'#185fa5aa', borderColor:'#185fa5', borderWidth:1,
-                          borderRadius:3, grouped:false, borderSkipped:false};
-                })
-              )
-            },
-            options:{
-              indexAxis:'y',
-              responsive:true,
-              layout:{padding:{top:68,bottom:4,right:48}},
-              maintainAspectRatio:false,
-              // Tocar la fila abre el comentario de esa noche, si lo hay.
-              onClick:function(ev, els, chart){
-                try{
-                  const y = ev.y != null ? ev.y : (ev.native ? ev.native.offsetY : null);
-                  if(y==null) return;
-                  const esc = chart.scales.y;
-                  let i = els && els.length ? els[0].index : (esc ? Math.round(esc.getValueForPixel(y)) : -1);
-                  if(!(i>=0) || !sorted[i]) return;
-                  dmVerNotaNoche(sorted[i], ev);
-                }catch(_){}
-              },
-              plugins:{
-                legend:{display:false},
-                tooltip:{ enabled:false,   // se abre con un clic, no al pasar el mouse
-                  callbacks:{
-                    label:function(ctx){
-                      const v = ctx.raw;
-                      if(!Array.isArray(v) || v.length<2) return ctx.dataset.label;
-                      const [s,e] = v;
-                      const fmt = off => {
-                        const h = ((off + 12) % 24 + 24) % 24;
-                        const hh = Math.floor(h);
-                        const mm = Math.floor((h - hh) * 60);
-                        return String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');
-                      };
-                      const durMin = Math.round((e - s) * 60);
-                      const dh = Math.floor(durMin/60), dm = durMin % 60;
-                      const durStr = (dh>0?dh+'h ':'') + String(dm).padStart(2,'0') + 'm';
-                      return ctx.dataset.label + ': ' + fmt(s) + ' → ' + fmt(e) + ' · ' + durStr;
-                    }
-                  }
-                }
-              },
-              scales:{
-                x:{
-                  min:0,max:_actoAxisMax(sleepBarData, (typeof napBars!=='undefined'?napBars:[])),
-                  ticks:{font:{size:10},stepSize:2,callback:function(v){var h=(v+12)%24;return(h<10?'0':'')+h+':00';}},
-                  grid:{color:function(c){return c.tick.value===12?'rgba(0,0,0,0.3)':'rgba(0,0,0,0.06)';}},
-                  border:{dash:function(c){return c.tick.value===12?[4,4]:[]; }}
-                },
-                y:{ticks:{font:{size:10}},grid:{display:false}}
-              }
-            }
-,
-          plugins:[{
-            id:'actoOverlay',
-            beforeDatasetsDraw:(chart)=>{try{
-                  // Shade free/weekend rows (draws behind bars)
-                  const cv2=chart.canvas;
-                  const freeRows2=cv2?._weekendRows||[];
-                  const yS2=chart.scales.y;
-                  const ca2=chart.chartArea;
-                  const barH2=Math.abs(yS2.getPixelForValue(1)-yS2.getPixelForValue(0));
-                  if(freeRows2.length){
-                    const cx2=chart.ctx;
-                    cx2.save();
-                    cx2.fillStyle='rgba(0,0,0,0.05)';
-                    freeRows2.forEach(i=>{
-                      try{
-                        const yMid2=yS2.getPixelForValue(i);
-                        cx2.fillRect(ca2.left,yMid2-barH2/2,ca2.right-ca2.left,barH2);
-                      }catch(e){}
-                    });
-                    cx2.restore();
-                  }
-                }catch(_e0){}
-                },
-            afterDatasetsDraw:(chart)=>{try{
-                  // Paridad TOTAL con el panel profesional: despertares al
-                  // grosor real de la barra, latencia y cama-despierto como
-                  // prolongaciones tenues, ejercicio/pantallas como barras
-                  // proporcionales centradas en la fila, ☕🍷 como íconos.
-                  const cv=chart.canvas;
-                  const awakByRow=cv?._awakeningsByRow||[];
-                  const rowsP=cv?._habitRows||[];
-                  const yS=chart.scales.y, xS=chart.scales.x, ca=chart.chartArea;
-                  const barH=Math.abs(yS.getPixelForValue(1)-yS.getPixelForValue(0));
-                  const cx=chart.ctx;
-                  const _metaP=chart.getDatasetMeta(0);
-                  const _geoP=i=>{const b=_metaP&&_metaP.data&&_metaP.data[i];return (b&&b.height)?{y:b.y,h:b.height}:{y:yS.getPixelForValue(i),h:barH*0.72};};
-                  const EX_HOUR_P2={morning:9,afternoon:15,evening:19.5,late:22};
-                  cx.save();
-                  awakByRow.forEach((arr,i)=>{
-                    if(!arr.length) return;
-                    const _g=_geoP(i);
-                    const yTop=_g.y-_g.h/2, innerH=_g.h;
-                    arr.forEach(a=>{
-                      const xStart=xS.getPixelForValue(a.offset);
-                      const xEnd  =xS.getPixelForValue(a.offset + a.dur/60);
-                      const w=Math.max(2, xEnd-xStart);
-                      if(xStart<ca.left||xStart>ca.right) return;
-                      cx.fillStyle='#ffffff';
-                      cx.fillRect(xStart, yTop, w, innerH);
-                      cx.fillStyle='#ea580c';
-                      cx.fillRect(xStart, yTop, w, 1.5);
-                      cx.fillRect(xStart, yTop+innerH-1.5, w, 1.5);
-                    });
-                  });
-                  cx.font=Math.min(12,Math.max(9,barH*0.4))+'px system-ui';
-                  cx.textBaseline='middle';
-                  rowsP.forEach((r,i)=>{
-                    const _g=_geoP(i);
-                    let x=ca.right+8;
-                    const put=(icon,warn)=>{ cx.fillStyle=warn?'#ea580c':'#44403c'; cx.fillText(icon,x,_g.y); x+=16; };
-                    if(r.latency && r.bedOffset!=null){
-                      const lx1=xS.getPixelForValue(r.bedOffset);
-                      const lx2=xS.getPixelForValue(r.bedOffset + r.latency/60);
-                      // Se borra el tramo oscuro y se repinta claro, si no
-                      // el verde translucido sobre verde oscuro no se ve.
-                      cx.save(); cx.globalCompositeOperation='destination-out';
-                      cx.fillStyle='#000';
-                      cx.fillRect(lx1+1, _g.y-_g.h/2, Math.max(2,lx2-lx1-1), _g.h);
-                      cx.restore();
-                      cx.fillStyle='rgba(26,74,58,0.22)';
-                      cx.fillRect(lx1+1, _g.y-_g.h/2, Math.max(2,lx2-lx1-1), _g.h);
-                    }
-                    // ── Despertar final → levantarse ──
-                    // Este tramo es tiempo en cama SIN dormir y clinicamente
-                    // importa (control de estimulos, despertar precoz). Estaba
-                    // dibujado tan fino y tan tenue que no se distinguia, y
-                    // ademas cortado a 3 h: quien se queda 4 h en la cama
-                    // despierto no veia nada. Ahora se dibuja igual que la
-                    // latencia —mismo verde claro, mismo alto que la barra—
-                    // porque son lo mismo: en cama, despierto.
-                    if(r.getUpOff!=null && r.wakeOff!=null){
-                      let _fin=r.getUpOff; if(_fin<r.wakeOff) _fin+=24;   // cruza el mediodia
-                      const _horas=_fin-r.wakeOff;
-                      if(_horas>0 && _horas<=8){
-                        const ux1=xS.getPixelForValue(r.wakeOff);
-                        const ux2=xS.getPixelForValue(_fin);
-                        cx.fillStyle='rgba(26,74,58,0.22)';
-                        cx.fillRect(ux1+1, _g.y-_g.h/2, Math.max(2,ux2-ux1-1), _g.h);
-                      }
-                    }
-                    if(r.exercise){
-                      const hOfDay=EX_HOUR_P2[r.exerciseTime];
-                      if(hOfDay!=null){
-                        const off=hOfDay>=12?hOfDay-12:hOfDay+12;
-                        const x1=xS.getPixelForValue(off), x2=xS.getPixelForValue(off+r.exercise/60);
-                        cx.fillStyle='#16a34a';
-                        cx.fillRect(Math.min(x1,x2), _g.y-1.5, Math.max(3,Math.abs(x2-x1)), 3);
-                      } else put('🏃', r.exerciseLate);
-                    }
-                    if(r.caffeine) put('☕', false);
-                    if(r.alcohol) put('🍷', false);
-                    if(r.screens){
-                      if(r.bedOffset!=null){
-                        const x1=xS.getPixelForValue(r.bedOffset-r.screens/60), x2=xS.getPixelForValue(r.bedOffset);
-                        cx.fillStyle='#7c3aed';
-                        cx.fillRect(Math.min(x1,x2), _g.y-1.5, Math.max(3,Math.abs(x2-x1)), 3);
-                      } else put('📱', r.screens>60);
-                    }
-                  });
-                  cx.restore();
-                }catch(_eaw){}
-                },
-            afterDraw:(chart)=>{try{
-                  const cv=chart.canvas;
-                  const freeRows=cv?._weekendRows||[];
-                  const bedStats=cv?._bedStats;
-                  const wakeStats=cv?._wakeStats;
-                  const cx=chart.ctx;
-                  const yS=chart.scales.y;
-                  const xS=chart.scales.x;
-                  const ca=chart.chartArea;
-                  const nLabels=chart.data.labels.length;
-                  if(!nLabels) return;
-                  // Use scale's actual pixel size per tick
-                  const barH=Math.abs(yS.getPixelForValue(1)-yS.getPixelForValue(0));
-                  // ── Shade free/weekend rows ──
-                  // ── Average vertical lines ──
-                  // El offset NO es la hora del reloj: es la hora contada desde el
-                  // MEDIODÍA, porque el actograma pone la medianoche al centro
-                  // (timeToOffset hace h>=12 ? h-12 : h+12). Esta función lo trataba
-                  // como hora directa, así que las dos etiquetas salían corridas
-                  // exactamente 12 h: un chico que se acuesta 21:07 aparecía como
-                  // "Prom. acostarse 09:07" y uno que se levanta 07:32 como "19:32".
-                  // Las LÍNEAS estaban bien dibujadas —usan el offset crudo sobre el
-                  // eje—; lo que mentía era el texto.
-                  function toHHMM(offset){
-                    const h=Math.floor((((offset+12)%24)+24)%24);
-                    const m=Math.round(((offset%1)+1)%1*60);
-                    return (h<10?'0':'')+h+':'+(m<10?'0':'')+m;
-                  }
-                  if(bedStats||wakeStats){
-                    cx.save();
-                    if(bedStats&&bedStats.m!=null){
-                      const px=xS.getPixelForValue(bedStats.m);
-                      cx.strokeStyle='rgba(217,119,6,0.8)';
-                      cx.lineWidth=2;cx.setLineDash([5,4]);
-                      cx.beginPath();cx.moveTo(px,ca.top);cx.lineTo(px,ca.bottom);cx.stroke();
-                    }
-                    if(wakeStats&&wakeStats.m!=null){
-                      const px=xS.getPixelForValue(wakeStats.m);
-                      cx.strokeStyle='rgba(45,90,158,0.8)';
-                      cx.lineWidth=2;cx.setLineDash([5,4]);
-                      cx.beginPath();cx.moveTo(px,ca.top);cx.lineTo(px,ca.bottom);cx.stroke();
-                    }
-                    cx.restore();
-                  }
-                  // ── Summary box: side by side, full width ──
-                  if(bedStats||wakeStats){
-                    const dpr=window.devicePixelRatio||1;
-                    const canvW=(chart.canvas.clientWidth||chart.canvas.width/dpr);
-                    // Angosto: uno debajo del otro. Ancho: los dos en una fila.
-                    // Antes iban siempre a las dos puntas y en el celular el de
-                    // la derecha se salía de la pantalla.
-                    const dosFilas = canvW < 420;
-                    const bxH = dosFilas ? 42 : 34;
-                    const bxLeft=0, bxRight=canvW;
-                    const bxY=Math.max(2,ca.top-bxH-4);
-                    cx.save();
-                    cx.fillStyle='#f8fafc';
-                    cx.strokeStyle='#e2e8f0';cx.lineWidth=1;
-                    if(cx.roundRect){cx.roundRect(bxLeft,bxY,canvW,bxH,6);}
-                    else{cx.rect(bxLeft,bxY,canvW,bxH);}
-                    cx.fill();cx.stroke();
-                    cx.font='600 11px system-ui';cx.textBaseline='middle';
-
-                    const yAcostarse  = dosFilas ? bxY+12 : bxY+bxH/2;
-                    const yLevantarse = dosFilas ? bxY+29 : bxY+bxH/2;
-
-                    if(bedStats&&bedStats.m!=null){
-                      cx.fillStyle='#d97706';
-                      cx.beginPath();cx.arc(bxLeft+14,yAcostarse,4,0,Math.PI*2);cx.fill();
-                      cx.fillStyle='#334155';
-                      cx.fillText('Prom. acostarse  '+toHHMM(bedStats.m),bxLeft+22,yAcostarse);
-                    }
-                    if(wakeStats&&wakeStats.m!=null){
-                      const txt='Prom. levantarse  '+toHHMM(wakeStats.m);
-                      if(dosFilas){
-                        cx.fillStyle='#1d4ed8';
-                        cx.beginPath();cx.arc(bxLeft+14,yLevantarse,4,0,Math.PI*2);cx.fill();
-                        cx.fillStyle='#334155';
-                        cx.fillText(txt,bxLeft+22,yLevantarse);
-                      }else{
-                        const lw=cx.measureText(txt).width;
-                        cx.fillStyle='#1d4ed8';
-                        cx.beginPath();cx.arc(bxRight-lw-22,yLevantarse,4,0,Math.PI*2);cx.fill();
-                        cx.fillStyle='#334155';
-                        cx.fillText(txt,bxRight-lw-14,yLevantarse);
-                      }
-                    }
-                    cx.restore();
-                  }
-                }catch(_e1){}
-                }
-          }]          });
+        // ── El actograma de Chart.js se borro en mod327 ─────────────
+        // Lo reemplazo el SVG de js/dormetria-actograma.js, que dibuja
+        // lo mismo para el paciente, para el profesional y para el PDF.
+        // Eran tres dibujos del mismo dato y ya hubo que corregir dos
+        // veces que mostraran cosas distintas.
+        // El llamado esta mas arriba: dmActoPreview(sorted, 'pat-acto-nuevo', ...).
+        }catch(_aErr){
+          // El actograma ya no se dibuja aca, asi que este catch cubre
+          // los graficos de alrededor. El aviso va en el contenedor del
+          // actograma solo si quedo vacio: si el SVG se dibujo bien, el
+          // paciente no tiene por que leer que algo fallo.
+          console.error('[GRAFICOS]',_aErr&&_aErr.message,_aErr&&_aErr.stack);
+          var _ab=document.getElementById('pat-acto-nuevo');
+          if(_ab && !_ab.innerHTML.trim()){
+            _ab.innerHTML='<div style="padding:16px;color:#b45309;font-size:12px;text-align:center;background:#fffbeb;border-radius:8px">No se pudo dibujar el actograma. El resto de tus graficos si funciona.<br><span style="font-size:10px;color:#999">('+(_aErr&&_aErr.message||'error')+')</span></div>';
+          }
         }
-        }catch(_aErr){console.error('[GRAFICOS] actograma:',_aErr&&_aErr.message,_aErr&&_aErr.stack); var _ab=document.getElementById('diary-chart-actogram'); if(_ab&&_ab.parentElement){_ab.parentElement.innerHTML='<div style="padding:16px;color:#b45309;font-size:12px;text-align:center;background:#fffbeb;border-radius:8px">No se pudo dibujar el actograma. El resto de tus graficos si funciona.<br><span style="font-size:10px;color:#999">('+(_aErr&&_aErr.message||'error')+')</span></div>';}}
         const labels=sorted.map(e=>new Date(e.diary_date+'T12:00:00').toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit'}));
 
         // ── ACTOGRAM: add mean bedtime/waketime reference lines ──
@@ -17802,10 +17510,32 @@ window.dmPosponerCiudad = dmPosponerCiudad;
 //
 // Mientras el dibujo no esté en producción, lo que lo alimenta tampoco.
 // Cuando salga, se borra esta función y las cuatro llamadas.
-function dmCapaDeLuzDisponible(){
-  try{ return String(APP_VERSION||'').slice(0,3) === 'stg'; }catch(_){ return false; }
-}
+// mod327: el actograma nuevo ES el actograma, en producción. La
+// compuerta queda devuelta en true para no tener que tocar las cuatro
+// llamadas; se borra junto con el Chart.js viejo.
+function dmCapaDeLuzDisponible(){ return true; }
 window.dmCapaDeLuzDisponible = dmCapaDeLuzDisponible;
+
+// ── Tocar una fila abre el detalle de esa noche ──────────────────
+//
+// Lo hacía el actograma de Chart.js con su onClick y no se podía
+// perder: es la única forma de llegar al comentario que el paciente
+// escribió esa noche. Acá los índices vienen del SVG, que se dibuja
+// con la misma lista ordenada que se guardó al renderizar.
+function dmActoFilaPat(i, ev){
+  try{
+    var n = (window._dmActoNochesPat||[])[i];
+    if(n && typeof dmVerNotaNoche === 'function') dmVerNotaNoche(n, ev);
+  }catch(e){ console.warn('[acto fila]', (e&&e.message)||e); }
+}
+function dmActoFilaDr(i, ev){
+  try{
+    var n = (window._dmActoNochesDr||[])[i];
+    if(n && typeof dmVerNotaNoche === 'function') dmVerNotaNoche(n, ev);
+  }catch(e){ console.warn('[acto fila dr]', (e&&e.message)||e); }
+}
+window.dmActoFilaPat = dmActoFilaPat;
+window.dmActoFilaDr  = dmActoFilaDr;
 
 function dmActoLuzOn(){
   try{ return localStorage.getItem('dm_acto_luz') !== 'off'; }catch(_){ return true; }
@@ -17847,7 +17577,11 @@ function dmActoPreview(noches, idDestino, persona){
     var luz = dmActoLuzOn();
     var zUsar = (luz && zona) ? zona : null;
 
-    var svg = dmActogramaSVG(N, { zona: zUsar, id: idDestino.slice(0,3) });
+    var svg = dmActogramaSVG(N, {
+      zona: zUsar,
+      id: idDestino.slice(0,3),
+      onFila: (idDestino === 'dr-acto-nuevo') ? 'dmActoFilaDr' : 'dmActoFilaPat'
+    });
     var pie = (typeof dmResumenHorarios === 'function') ? dmResumenHorarios(N) : '';
 
     var boton = hayZona
@@ -17858,14 +17592,14 @@ function dmActoPreview(noches, idDestino, persona){
       : '';
 
     el.innerHTML =
-      '<div style="margin-top:18px;border:1px solid rgba(200,169,110,.5);border-radius:12px;overflow:hidden;background:#fff">'+
-      '<div style="background:rgba(200,169,110,.14);padding:7px 11px;font-size:11.5px;font-weight:600;'+
-        'color:#7a5c22;display:flex;align-items:center;gap:9px;justify-content:space-between">'+
-        '<span>Vista previa \u2014 actograma nuevo'+
-          (hayZona ? ' \u00b7 '+escHtml(zona.nombre)+(precision?' ('+escHtml(precision)+')':'')
-                   : ' \u00b7 sin provincia cargada')+'</span>'+
-        boton+
-      '</div>'+
+      '<div style="border:1px solid rgba(0,0,0,.08);border-radius:12px;overflow:hidden;background:#fff">'+
+      (hayZona
+        ? '<div style="background:rgba(200,169,110,.12);padding:7px 11px;font-size:11.5px;'+
+          'color:#7a5c22;display:flex;align-items:center;gap:9px;justify-content:space-between;flex-wrap:wrap">'+
+          '<span>'+escHtml(zona.nombre)+(precision?' \u00b7 '+escHtml(precision.texto||''):'')+'</span>'+
+          boton+
+          '</div>'
+        : '')+
       '<div style="padding:10px 8px 6px">'+svg+'</div>'+
       (pie ? '<div style="padding:0 11px 9px;font-size:11px;line-height:1.5;color:var(--label-2)">'+escHtml(pie)+'</div>' : '')+
       '<div class="dm-refs" style="padding:0 11px 11px">'+
@@ -17884,7 +17618,8 @@ function dmActoPreview(noches, idDestino, persona){
         '<span><i style="background:rgba(21,128,61,.3)"></i>Promedio \u00b11 desv\u00edo</span>'+
       '</div>'+
       '<div style="padding:0 11px 11px;font-size:10.5px;line-height:1.5;color:var(--label-3)">'+
-        'El fondo m\u00e1s oscuro marca los d\u00edas libres. No significa menos luz: es solo para distinguirlos.'+
+        'Cada fila es una noche, la medianoche al centro. Toc\u00e1 una para ver el detalle. '+
+        'El fondo m\u00e1s oscuro marca los d\u00edas libres: no significa menos luz, es solo para distinguirlos.'+
         (hayZona && !luz ? ' La capa de luz est\u00e1 apagada \u2014 as\u00ed es como sale impreso.' : '')+
       '</div>'+
       '</div>';
@@ -22722,25 +22457,15 @@ async function showDrPTab_(tab){
             <span class="dm-layer-btn on" data-layer="screens" onclick="toggleActoLayer('screens',this)">📱 Pantallas</span>
           </div>
           <div id="dr-habit-summary" style="font-size:11px;color:#6b6b76;margin-bottom:6px"><span class="spinner-mini"></span>Cargando hábitos…</div>
-          <div id="dr-acto-scroll" style="max-height:66vh;overflow:auto;padding-bottom:2px;-webkit-overflow-scrolling:touch">
-            <div id="dr-acto-inner"><canvas id="dr-acto-chart" aria-label="Actograma" style="min-width:340px"></canvas></div>
-          </div>
-          <div id="dr-acto-regla"></div>
+          <!-- El actograma es el SVG de js/dormetria-actograma.js, con la
+               misma funcion que el del paciente. El lienzo de Chart.js
+               quedo fuera del DOM: su codigo sigue abajo sin ejecutarse,
+               protegido por su propio if(ctxA), y se borra en la
+               limpieza. La leyenda vieja se fue con el: la nueva la
+               arma dmActoPreview, que sabe que colores dibujo. -->
           <div id="dr-zona-slot"></div>
           <div id="dr-acto-nuevo"></div>
-          <div style="display:flex;gap:16px;font-size:11.5px;color:#3f3f46;margin:6px 0 4px;flex-wrap:wrap">
-            <span><span style="display:inline-block;width:10px;height:10px;background:#1a4a3a;border-radius:2px;margin-right:3px;vertical-align:middle"></span>Sueño nocturno</span>
-            <span><span style="display:inline-block;width:10px;height:10px;background:#185fa5;border-radius:2px;margin-right:3px;vertical-align:middle"></span>Siesta</span>
-            <span><span style="display:inline-block;width:10px;height:5px;background:#fff;border:1.5px solid #ea580c;border-radius:1px;margin-right:3px;vertical-align:middle"></span>Despertar</span>
-            <span><span style="display:inline-block;width:10px;height:10px;background:rgba(26,74,58,0.14);border:1px solid #1a4a3a;border-radius:2px;margin-right:3px;vertical-align:middle"></span>Noche sin dormir</span>
-            <span id="dr-acto-revisar-legend" style="display:none"><span style="display:inline-block;width:10px;height:10px;background:rgba(217,119,6,0.13);border:1.5px dashed #d97706;border-radius:2px;margin-right:3px;vertical-align:middle"></span>Horarios a revisar — no entra en los promedios</span>
-            <span id="dr-acto-freeday-legend" style="display:none"><span style="display:inline-block;width:10px;height:10px;background:rgba(100,120,200,0.25);border:1px solid rgba(100,120,200,0.6);border-radius:2px;margin-right:3px;vertical-align:middle"></span>Día libre</span>
-            <span id="dr-acto-period-legend" style="display:none"><span style="display:inline-block;width:10px;height:10px;background:#c2547d;border-radius:2px;margin-right:3px;vertical-align:middle"></span>Noche con menstruación</span>
-            <span><span style="display:inline-block;width:10px;height:10px;background:linear-gradient(to right,rgba(26,74,58,0.25),#1a4a3a,rgba(26,74,58,0.25));border-radius:2px;margin-right:3px;vertical-align:middle"></span>Tramos tenues: en cama sin dormir (latencia / antes de levantarse)</span>
-            <span><span style="display:inline-block;width:10px;height:3px;background:#16a34a;margin-right:3px;vertical-align:middle"></span>🏃 Ejercicio (ancho = duración)</span>
-            <span>📝 Comentario del paciente esa noche</span>
-            <span><span style="display:inline-block;width:10px;height:3px;background:#7c3aed;margin-right:3px;vertical-align:middle"></span>📱 Pantallas (ancho = minutos antes de dormir)</span>
-          </div>
+          <div id="dr-acto-regla" style="display:none"></div>
         </div>
         <!-- Hábitos vs calidad se mudó acá: es la tarjeta más alta de todas
              y en la columna izquierda dejaba a la derecha corriendo sola.
@@ -22906,452 +22631,30 @@ async function showDrPTab_(tab){
         const drSleepColors=sorted.map((e,i)=>drSinDormir[i]?'rgba(26,74,58,0.14)':(drFueraProm[i]?'rgba(217,119,6,0.13)':(dmEsPeriodo(e)?'#c2547dcc':'#1a4a3acc')));
         const drSleepBorders=sorted.map((e,i)=>drSinDormir[i]?'#1a4a3a':(drFueraProm[i]?'#d97706':(dmEsPeriodo(e)?'#c2547d':'#1a4a3a')));
         const drSleepDash=sorted.map((e,i)=>drFueraProm[i]?[4,3]:[]);
-        const ctxA=document.getElementById('dr-acto-chart');
-        if(ctxA){
-          // 15 px por fila en vez de 12: con el scroll ya no hay que apretar
-          // las noches para que entren, y las barras se leen mejor.
-          const H=Math.max(200,sorted.length*15+90);
-          const _inner=document.getElementById('dr-acto-inner');
-          const _scroll=document.getElementById('dr-acto-scroll');
-          // Ancho explicito: dejarselo a Chart.js daba un grafico angosto con
-          // media caja en blanco a la derecha. Se descuenta la barra de scroll
-          // vertical, que si no aparece un scroll horizontal de dos pixeles.
-          const _anchoDisp = _scroll ? Math.max(340, (_scroll.clientWidth||0) - 2) : 0;
-          if(_inner){
-            _inner.style.height=H+'px';
-            if(_anchoDisp) _inner.style.width=_anchoDisp+'px';
-          }
-          ctxA.style.height=H+'px';ctxA.height=H;
-          if(_anchoDisp){ ctxA.style.width=_anchoDisp+'px'; ctxA.style.minWidth='0'; }
-          // Filtrar las noches válidas con el MISMO criterio que computeDiaryMetrics
-          // así el promedio que se muestra arriba coincide con la línea del actograma.
-          const _validForAvg = sorted; // ya filtrado por dmNochesValidas
-          // Calcular promedio en minutos del día (igual que computeDiaryMetrics),
-          // luego mapear al offset del actograma. De este modo NO hay discrepancia
-          // entre el "promedio levantarse" numérico y la línea azul del gráfico.
-          const _str2min = t => { const [h,m]=t.split(':').map(Number); return h*60+m; };
-          const _bedMinsAdj = _validForAvg.map(e=>{ let bm=_str2min(e.bedtime); if(bm<12*60) bm+=24*60; return bm; });
-          const _wakeMinsRaw = _validForAvg.map(e=>_str2min(e.wake_time));
-          const _avgBedM = _bedMinsAdj.length ? _bedMinsAdj.reduce((a,b)=>a+b,0)/_bedMinsAdj.length : null;
-          const _avgWakeM = _wakeMinsRaw.length ? _wakeMinsRaw.reduce((a,b)=>a+b,0)/_wakeMinsRaw.length : null;
-          const _minToOff = m => { if(m==null)return null; const h=(m%(24*60))/60; return h>=12?h-12:h+12; };
-          const _avgBedOff = _minToOff(_avgBedM);
-          const _avgWakeOff = _minToOff(_avgWakeM);
-          // SD en términos de offset para sombreado visual proporcional
-          const _bedOffsArr = _bedMinsAdj.map(m=>_minToOff(m));
-          const _wakeOffsArr = _wakeMinsRaw.map(m=>_minToOff(m));
-          const _sdOff = (arr,mn) => arr.length>1 ? Math.sqrt(arr.reduce((a,v)=>a+(v-mn)**2,0)/arr.length) : 0;
-          const bS = _avgBedOff!=null ? { m:_avgBedOff, s:_sdOff(_bedOffsArr,_avgBedOff) } : null;
-          const wS = _avgWakeOff!=null ? { m:_avgWakeOff, s:_sdOff(_wakeOffsArr,_avgWakeOff) } : null;
-          // (legacy: bedOffsets / wakeOffsets ya no se usan para promedio — quedan para compat de plugins si los lee algo)
-          const bedOffsets=_bedOffsArr;
-          const wakeOffsets=_wakeOffsArr;
-          const annots={};
-          if(bS){annots.bM={type:'line',xMin:bS.m,xMax:bS.m,borderColor:'rgba(217,119,6,0.9)',borderWidth:2,borderDash:[5,3]};annots.bLo={type:'box',xMin:bS.m-bS.s,xMax:bS.m+bS.s,backgroundColor:'rgba(217,119,6,0.08)',borderColor:'transparent'};}
-          if(wS){annots.wM={type:'line',xMin:wS.m,xMax:wS.m,borderColor:'rgba(45,90,158,0.9)',borderWidth:2,borderDash:[5,3]};annots.wLo={type:'box',xMin:wS.m-wS.s,xMax:wS.m+wS.s,backgroundColor:'rgba(45,90,158,0.08)',borderColor:'transparent'};}
-          ctxA._bedStats=bS;ctxA._wakeStats=wS;
-          setTimeout(function(){
-            try{
-              const ch=S.charts['dr-acto'];
-              const sc=document.getElementById('dr-acto-scroll');
-              if(ch && sc && sc.clientWidth>340) ch.resize(sc.clientWidth-2, H);
-              dmReglaHoraria(ch, 'dr-acto-regla');
-              // Vista previa del actograma nuevo, misma función que el
-              // paciente. La provincia que se usa es la del PACIENTE
-              // (S.viewData), no la del profesional que está mirando.
-              window._dmActoNochesDr = sorted;
-              // El selector de provincia va ACÁ, pegado al actograma, no
-              // en la ficha del paciente: es donde se ve para qué sirve.
-              // Un campo en un formulario, sin el efecto a la vista, es
-              // como se juntan los campos que nadie completa.
-              var _zs = document.getElementById('dr-zona-slot');
-              if(_zs && typeof dmZonaDoctorHtml==='function')
-                _zs.innerHTML = dmZonaDoctorHtml(S.viewData);
-              if(typeof dmActoPreview==='function')
-                dmActoPreview(sorted, 'dr-acto-nuevo', S.viewData);
-            }catch(_){}
-          }, 140);
-          // Discriminar días libres: igual lógica que el paciente. day_type==='free' OR sáb/dom.
-          const drWeekendRows=sorted.map((e,i)=>{
-            const d=new Date(e.diary_date+'T12:00:00');
-            const isFreeDay=e.day_type==='free';
-            const isWeekend=d.getDay()===0||d.getDay()===6;
-            return (isFreeDay||isWeekend)?i:null;
-          }).filter(i=>i!==null);
-          ctxA._weekendRows=drWeekendRows;
-          // SIESTAS y DESPERTARES (faltaba en la vista del médico)
-          // ── Siestas del actograma del PROFESIONAL ──
-          // Este bloque tenía el mismo bug que el del paciente: buscaba en
-          // notes el patrón "Siesta: HH:MM 45min", un formato que la app
-          // nunca guardó. Ahora lee las columnas propias, el JSON de notes
-          // (que puede traer VARIAS siestas: en pediatría son 2 o 3 por día)
-          // y, por último, el formato viejo.
-          const drNapBars=sorted.map(e=>{
-            let salidas=[];
-            // El detalle MANDA sobre las columnas. Antes se empujaban los dos:
-            // nap_minutes es el TOTAL del día, así que con dos siestas salían
-            // tres barras — una falsa que arrancaba en la primera y duraba lo
-            // que duraban las dos juntas, encima de las dos verdaderas.
-            const mj=(e.notes||'').match(/Siestas: (\[.*?\])(?: \||$)/);
-            if(mj){
-              try{
-                (JSON.parse(mj[1])||[]).forEach(function(nn){
-                  if(!nn || !nn.start) return;
-                  const st=toOff(nn.start);
-                  let fin = nn.end ? toOff(nn.end) : st+0.75;
-                  if(fin<=st) fin=st+0.75;
-                  salidas.push([st, fin]);
-                });
-              }catch(_){}
-            }
-            if(!salidas.length && e.nap_start && Number(e.nap_minutes)>0){
-              const st=toOff(e.nap_start.slice(0,5));
-              salidas.push([st, st + Number(e.nap_minutes)/60]);
-            }
-            if(!salidas.length){
-              const m=(e.notes||'').match(/Siesta: (\d{2}:\d{2})(?: (\d+)min)?/);
-              if(m){
-                const start=toOff(m[1]);
-                salidas.push([start, start + (m[2]?parseInt(m[2])/60:0.5)]);
-              }
-            }
-            // Chart.js dibuja un solo tramo por fila en este dataset: se toma
-            // la siesta más larga y las demás se suman al conteo aparte.
-            if(!salidas.length) return null;
-            salidas.sort((a,b)=>(b[1]-b[0])-(a[1]-a[0]));
-            return salidas[0];
-          });
-          // Todas las siestas de cada fila, para dibujarlas completas.
-          const drNapExtra=sorted.map(e=>{
-            const mj=(e.notes||'').match(/Siestas: (\[.*?\])(?: \||$)/);
-            if(!mj) return [];
-            try{
-              return (JSON.parse(mj[1])||[]).filter(n=>n&&n.start).map(function(nn){
-                const st=toOff(nn.start);
-                let fin = nn.end ? toOff(nn.end) : st+0.75;
-                if(fin<=st) fin=st+0.75;
-                return [st,fin];
-              }).sort((a,b)=>(b[1]-b[0])-(a[1]-a[0])).slice(1);
-            }catch(_){ return []; }
-          });
-          // Despertares por fila: desde awakening_detail JSON
-          ctxA._awakeningsByRow=sorted.map(e=>{
-            if(!e.awakening_detail) return [];
-            try{
-              const arr=typeof e.awakening_detail==='string'?JSON.parse(e.awakening_detail):e.awakening_detail;
-              if(!Array.isArray(arr)) return [];
-              return arr.map(a=>({
-                offset: a.time? toOff(a.time.slice(0,5)) : null,
-                dur: parseFloat(a.duration)||0
-              })).filter(a=>a.offset!=null && a.dur>0);
-            }catch(_e){ return []; }
-          });
-          if(drPeriodNights>0){ const dpl=document.getElementById('dr-acto-period-legend'); if(dpl) dpl.style.display='inline'; }
-          // Mostrar leyenda "Día libre" solo si hay datos
-          const dfl=document.getElementById('dr-acto-freeday-legend'); if(dfl) dfl.style.display = drWeekendRows.length>0?'inline':'none';
-          const drl=document.getElementById('dr-acto-revisar-legend'); if(drl) drl.style.display = drFueraProm.some(Boolean)?'inline':'none';
-          // Hábitos por noche (ejercicio/cafeína/alcohol/pantallas) — se dibujan
-          // en un margen a la derecha del actograma, fila por fila, con la MISMA
-          // fila que usa el bloque de sueño (mismo array "sorted", mismo índice),
-          // así el alineado es exacto sin depender de una lista HTML aparte.
-          ctxA._layers = ctxA._layers || {exercise:true,caffeine:true,alcohol:true,screens:true};
-          // Si la noche no se dibuja (horarios imposibles), sus marcadores de
-          // ejercicio y pantallas tampoco: quedaban flotando en una fila vacia
-          // y parecian una barra suelta sobre la nada.
-          const _sinBarra = _hi => !sleepBars[_hi] || (sleepBars[_hi][0]===0 && sleepBars[_hi][1]===0);
-          ctxA._habitRows = sorted.map(function(e,_hi){ if(_sinBarra(_hi)) return {}; return ({
-            latency: (e.sleep_latency_mins!=null && e.sleep_latency_mins>0) ? parseInt(e.sleep_latency_mins) : null,
-            wakeOff: sleepBars[_hi] ? sleepBars[_hi][1] : null,
-            getUpOff: e.get_up_time ? toOff(e.get_up_time.slice(0,5)) : null,
-            nota: (typeof dmLimpiarNota==='function' && dmLimpiarNota(e.notes)) ? 1 : 0,
-            exercise: e.exercise_mins>0 ? e.exercise_mins : null,
-            exerciseTime: e.exercise_time||null,
-            exerciseLate: e.exercise_time==='late',
-            caffeine: e.coffee_cups>0 ? e.coffee_cups : null,
-            caffeineHigh: e.coffee_cups>400,
-            alcohol: e.alcohol_drinks>0 ? e.alcohol_drinks : null,
-            screens: e.screen_minutes>0 ? e.screen_minutes : null,
-            bedOffset: sleepBars[_hi] ? sleepBars[_hi][0] : null
-          }); });
-          (function(){try{if(S.charts['dr-acto'])S.charts['dr-acto'].destroy();}catch(_){}})(),S.charts['dr-acto']=new Chart(ctxA,{
-            type:'bar',
-            data:{labels:actoLabels,datasets:[
-              {label:'Sueño nocturno',data:sleepBars,backgroundColor:drSleepColors,borderColor:drSleepBorders,borderWidth:1,borderDash:drSleepDash,borderRadius:3,grouped:false,borderSkipped:false},
-              {label:'Siesta',data:drNapBars,backgroundColor:'#185fa5aa',borderColor:'#185fa5',borderWidth:1,borderRadius:3,borderSkipped:false,grouped:false}
-              ,{label:'Siesta 2',data:drNapExtra.map(a=>a[0]||null),backgroundColor:'#185fa5aa',borderColor:'#185fa5',borderWidth:1,borderRadius:3,borderSkipped:false,grouped:false}
-              ,{label:'Siesta 3',data:drNapExtra.map(a=>a[1]||null),backgroundColor:'#185fa5aa',borderColor:'#185fa5',borderWidth:1,borderRadius:3,borderSkipped:false,grouped:false}
-            ]},
-            options:{
-              indexAxis:'y',responsive:true,layout:{padding:{top:68,bottom:4,right:48}},
-              onClick:function(ev, els, chart){
-                try{
-                  // Se resuelve la FILA por la posicion vertical del clic, no
-                  // por acertarle a la barra: asi tocar el icono tambien sirve.
-                  const y = ev.y != null ? ev.y : (ev.native ? ev.native.offsetY : null);
-                  if(y==null) return;
-                  const esc = chart.scales.y;
-                  let i = els && els.length ? els[0].index : (esc ? Math.round(esc.getValueForPixel(y)) : -1);
-                  if(!(i>=0) || !sorted[i]) return;
-                  dmVerNotaNoche(sorted[i], ev);
-                }catch(_){}
-              },
-              plugins:{
-                legend:{display:false},
-                annotation:{annotations:annots},
-                // El globo automatico se saco: tapaba el grafico y mostraba
-                // mas datos de los necesarios. La noche se abre con un clic.
-                // La configuracion vieja queda inerte por `enabled:false`.
-                tooltip:{ enabled:false,
-                  mode:'index', intersect:false,
-                  callbacks:{
-                    // Lo que escribio la persona esa noche, en la misma fila.
-                    afterBody:function(items){
-                      try{
-                        const i=items && items[0] ? items[0].dataIndex : -1;
-                        const e=sorted[i];
-                        if(!e) return '';
-                        const t=(typeof dmLimpiarNota==='function') ? dmLimpiarNota(e.notes) : '';
-                        if(!t) return '';
-                        // Se corta en lineas de ~46 caracteres para que el globo
-                        // no se estire a lo ancho de la pantalla.
-                        const out=['','📝 '+' '];
-                        let linea='';
-                        String(t).split(/\s+/).forEach(function(w){
-                          if((linea+' '+w).trim().length>46){ out.push(linea.trim()); linea=w; }
-                          else linea+=' '+w;
-                        });
-                        if(linea.trim()) out.push(linea.trim());
-                        out[1]='📝 Comentario:';
-                        return out;
-                      }catch(_){ return ''; }
-                    },
-                    label:function(ctx){
-                      const v = ctx.raw;
-                      if(!Array.isArray(v) || v.length<2) return ctx.dataset.label;
-                      const [s,e] = v;
-                      const fmt = off => {
-                        const h = ((off + 12) % 24 + 24) % 24;
-                        const hh = Math.floor(h);
-                        const mm = Math.floor((h - hh) * 60);
-                        return String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');
-                      };
-                      const durMin = Math.round((e - s) * 60);
-                      const dh = Math.floor(durMin/60), dm = durMin % 60;
-                      const durStr = (dh>0?dh+'h ':'') + String(dm).padStart(2,'0') + 'm';
-                      let extra='';
-                      try{
-                        if(ctx.datasetIndex===0){
-                          const _row=(sorted||[])[ctx.dataIndex];
-                          if(_row){
-                            const _tst=_row.sleep_minutes||0;
-                            const _th=Math.floor(_tst/60), _tm=_tst%60;
-                            extra=' · en cama '+durStr+' · dormido '+(_th>0?_th+'h ':'')+String(_tm).padStart(2,'0')+'m';
-                            if(_row.get_up_time) extra+=' · se levantó '+String(_row.get_up_time).slice(0,5);
-                            return 'Acostarse '+fmt(s)+' → despertar '+fmt(e)+extra;
-                          }
-                        }
-                      }catch(_){}
-                      return ctx.dataset.label + ': ' + fmt(s) + ' → ' + fmt(e) + ' · ' + durStr;
-                    }
-                  }
-                }
-              },
-              scales:{x:{min:0,max:_actoAxisMax(sleepBars, drNapBars),ticks:{font:{size:10},stepSize:2,callback:function(v){const h=(v+12)%24;return(h<10?'0':'')+h+':00';}},grid:{color:'rgba(0,0,0,0.06)'}},y:{ticks:{font:{size:10}},grid:{display:false}}}
-            },
-            plugins:[{
-              id:'drActoOverlay',
-              beforeDatasetsDraw:(chart)=>{try{
-                  const cv2=chart.canvas;
-                  const freeRows2=cv2?._weekendRows||[];
-                  if(!freeRows2.length) return;
-                  const yS2=chart.scales.y;
-                  const ca2=chart.chartArea;
-                  const barH2=Math.abs(yS2.getPixelForValue(1)-yS2.getPixelForValue(0));
-                  const cx2=chart.ctx;
-                  cx2.save();
-                  cx2.fillStyle='rgba(100,120,200,0.10)';
-                  freeRows2.forEach(i=>{
-                    try{
-                      const yMid2=yS2.getPixelForValue(i);
-                      cx2.fillRect(ca2.left,yMid2-barH2/2,ca2.right-ca2.left,barH2);
-                    }catch(_){}
-                  });
-                  cx2.restore();
-                }catch(_){}},
-              afterDatasetsDraw:(chart)=>{try{
-                  // Despertares: cortar la barra de sueño con un rectángulo blanco bordeado en naranja
-                  const cv=chart.canvas;
-                  const awakByRow=cv?._awakeningsByRow||[];
-                  if(!awakByRow.length) return;
-                  const yS=chart.scales.y, xS=chart.scales.x, ca=chart.chartArea;
-                  const barH=Math.abs(yS.getPixelForValue(1)-yS.getPixelForValue(0));
-                  const cx=chart.ctx;
-                  // Geometría REAL de la barra de sueño (mismo grosor y centro
-                  // que dibuja Chart.js) — los cortes de despertar quedan
-                  // exactamente del alto de la barra, sin desfase.
-                  const _meta=chart.getDatasetMeta(0);
-                  const _geo=i=>{const b=_meta&&_meta.data&&_meta.data[i];return (b&&b.height)?{y:b.y,h:b.height}:{y:yS.getPixelForValue(i),h:barH*0.72};};
-                  cx.save();
-                  awakByRow.forEach((arr,i)=>{
-                    if(!arr.length) return;
-                    const _g=_geo(i);
-                    const yTop=_g.y-_g.h/2;
-                    const innerH=_g.h;
-                    arr.forEach(a=>{
-                      const xStart=xS.getPixelForValue(a.offset);
-                      const xEnd  =xS.getPixelForValue(a.offset + a.dur/60);
-                      const w=Math.max(2, xEnd-xStart);
-                      if(xStart<ca.left||xStart>ca.right) return;
-                      cx.fillStyle='#ffffff';
-                      cx.fillRect(xStart, yTop, w, innerH);
-                      cx.fillStyle='#ea580c';
-                      cx.fillRect(xStart, yTop, w, 1.5);
-                      cx.fillRect(xStart, yTop+innerH-1.5, w, 1.5);
-                    });
-                  });
-                  cx.restore();
-                }catch(_){}},
-              afterDraw:(chart)=>{
-                const bs=chart.canvas._bedStats,ws=chart.canvas._wakeStats;
-                if(!bs&&!ws)return;
-                const ctx=chart.ctx,xS=chart.scales.x,top=chart.chartArea.top;
-                // Cada label dibuja en DOS RENGLONES: "promedio" arriba, segunda palabra abajo.
-                // bedtime: a la IZQUIERDA de la línea naranja
-                // waketime: a la DERECHA de la línea azul
-                function dL(off,line1,line2,bg,side){
-                  if(off==null)return;
-                  const px=xS.getPixelForValue(off);
-                  // Ancho calculado por la línea más larga, sin cortar palabras
-                  ctx.font='bold 9px system-ui';
-                  const w1=ctx.measureText(line1).width;
-                  const w2=ctx.measureText(line2).width;
-                  const lW=Math.ceil(Math.max(w1,w2))+12;
-                  const lH=24; // 2 renglones
-                  let lx;
-                  if(side==='left'){
-                    lx=px-lW-4;
-                    if(lx<chart.chartArea.left+2) lx=px+4; // fallback a la derecha si no entra
-                  } else {
-                    lx=px+4;
-                    if(lx+lW>chart.chartArea.right-2) lx=px-lW-4; // fallback a la izquierda
-                  }
-                  const ly=top-lH-2;
-                  ctx.save();
-                  ctx.fillStyle=bg;
-                  ctx.beginPath();
-                  ctx.roundRect(lx,ly,lW,lH,3);
-                  ctx.fill();
-                  ctx.fillStyle='#fff';
-                  ctx.textBaseline='middle';
-                  ctx.textAlign='center';
-                  ctx.fillText(line1, lx+lW/2, ly+7);
-                  ctx.fillText(line2, lx+lW/2, ly+18);
-                  ctx.restore();
-                }
-                if(bs)dL(bs.m,'promedio','acostarse','rgba(217,119,6,0.9)','left');
-                if(ws)dL(ws.m,'promedio','levantarse','rgba(45,90,158,0.9)','right');
-              }
-            },
-            {
-              // "Capas" de hábitos — mismo concepto que el toggle de líneas en el
-              // gráfico de pilares, pero explícito con botones (acá no hay leyenda
-              // nativa de Chart.js porque los datasets son de horario, no de hábito).
-              id:'drHabitGutter',
-              // Ejercicio y pantallas ahora se dibujan como barras PROPORCIONALES
-              // sobre la línea de tiempo (en vez de solo un ícono de presencia):
-              // el ejercicio se ubica en la banda horaria que marcó el paciente,
-              // con ancho = duración real; las pantallas terminan justo en la
-              // hora de acostarse, con ancho = minutos marcados. Cafeína y
-              // alcohol no tienen horario registrado, así que siguen como
-              // íconos en el margen derecho.
-              afterDatasetsDraw:(chart)=>{try{
-                  const cv=chart.canvas;
-                  const rows=cv._habitRows||[];
-                  const layers=cv._layers||{};
-                  if(!rows.length) return;
-                  const yS=chart.scales.y, xS=chart.scales.x, ca=chart.chartArea;
-                  const barH=Math.abs(yS.getPixelForValue(1)-yS.getPixelForValue(0));
-                  const cx=chart.ctx;
-                  const gx=ca.right+8;
-                  const EX_HOUR={morning:9,afternoon:15,evening:19.5,late:22};
-                  // Geometría real de la barra: fantasmas con EXACTAMENTE el
-                  // mismo grosor y centro que la barra de sueño (prolongación).
-                  const _metaG=chart.getDatasetMeta(0);
-                  const _geoG=i=>{const b=_metaG&&_metaG.data&&_metaG.data[i];return (b&&b.height)?{y:b.y,h:b.height}:{y:yS.getPixelForValue(i),h:barH*0.72};};
-                  cx.save();
-                  cx.font=Math.min(12,Math.max(9,barH*0.4))+'px system-ui';
-                  cx.textBaseline='middle';
-                  rows.forEach((r,i)=>{
-                    const _g=_geoG(i);
-                    const yMid=_g.y;
-                    let x=gx;
-                    const put=(icon,warn)=>{ cx.fillStyle=warn?'#ea580c':'#44403c'; cx.fillText(icon,x,yMid); x+=16; };
-                    // Latencia: prolongación tenue de la MISMA barra (mismo grosor)
-                    if(r.latency && r.bedOffset!=null){
-                      const lx1=xS.getPixelForValue(r.bedOffset);
-                      const lx2=xS.getPixelForValue(r.bedOffset + r.latency/60);
-                      // Se borra el tramo oscuro y se repinta claro, si no
-                      // el verde translucido sobre verde oscuro no se ve.
-                      cx.save(); cx.globalCompositeOperation='destination-out';
-                      cx.fillStyle='#000';
-                      cx.fillRect(lx1+1, _g.y-_g.h/2, Math.max(2,lx2-lx1-1), _g.h);
-                      cx.restore();
-                      cx.fillStyle='rgba(26,74,58,0.22)';
-                      cx.fillRect(lx1+1, _g.y-_g.h/2, Math.max(2,lx2-lx1-1), _g.h);
-                    }
-                    // Despertar final → levantarse: prolongación tenue del otro lado
-                    // ── Despertar final → levantarse ──
-                    // Este tramo es tiempo en cama SIN dormir y clinicamente
-                    // importa (control de estimulos, despertar precoz). Estaba
-                    // dibujado tan fino y tan tenue que no se distinguia, y
-                    // ademas cortado a 3 h: quien se queda 4 h en la cama
-                    // despierto no veia nada. Ahora se dibuja igual que la
-                    // latencia —mismo verde claro, mismo alto que la barra—
-                    // porque son lo mismo: en cama, despierto.
-                    if(r.getUpOff!=null && r.wakeOff!=null){
-                      let _fin=r.getUpOff; if(_fin<r.wakeOff) _fin+=24;   // cruza el mediodia
-                      const _horas=_fin-r.wakeOff;
-                      if(_horas>0 && _horas<=8){
-                        const ux1=xS.getPixelForValue(r.wakeOff);
-                        const ux2=xS.getPixelForValue(_fin);
-                        cx.fillStyle='rgba(26,74,58,0.22)';
-                        cx.fillRect(ux1+1, _g.y-_g.h/2, Math.max(2,ux2-ux1-1), _g.h);
-                      }
-                    }
-                    if(layers.exercise && r.exercise){
-                      const hOfDay=EX_HOUR[r.exerciseTime];
-                      if(hOfDay!=null){
-                        const off=hOfDay>=12?hOfDay-12:hOfDay+12;
-                        const dur=r.exercise/60;
-                        const x1=xS.getPixelForValue(off), x2=xS.getPixelForValue(off+dur);
-                        cx.fillStyle='#16a34a';
-                        cx.fillRect(Math.min(x1,x2), yMid-1.5, Math.max(3,Math.abs(x2-x1)), 3);
-                      } else {
-                        put('🏃', r.exerciseLate);
-                      }
-                    }
-                    // El comentario escrito esa noche. El texto completo sale
-                    // en el globo al pasar el mouse; el icono es lo que hace
-                    // que uno sepa que hay algo que mirar.
-                    if(r.nota) put('📝', false);
-                    if(layers.caffeine && r.caffeine) put('☕', r.caffeineHigh);
-                    if(layers.alcohol && r.alcohol) put('🍷', false);
-                    if(layers.screens && r.screens){
-                      if(r.bedOffset!=null){
-                        const dur=r.screens/60;
-                        const x1=xS.getPixelForValue(r.bedOffset-dur), x2=xS.getPixelForValue(r.bedOffset);
-                        cx.fillStyle='#7c3aed';
-                        cx.fillRect(Math.min(x1,x2), yMid-1.5, Math.max(3,Math.abs(x2-x1)), 3);
-                      } else {
-                        put('📱', r.screens>60);
-                      }
-                    }
-                  });
-                  cx.restore();
-                }catch(_){}}
-            }]
-          });
-        }
+        // ── El actograma del panel ─────────────────────────────────
+        //
+        // Fuera del if(ctxA) de abajo a proposito: ese bloque es el del
+        // Chart.js viejo, que ya no tiene lienzo y no corre. Adentro, el
+        // actograma del profesional habria desaparecido con el.
+        //
+        // La provincia que se usa es la del PACIENTE (S.viewData), no la
+        // del profesional que esta mirando.
+        window._dmActoNochesDr = sorted;
+        try{
+          // El selector de provincia va pegado al actograma, no en la
+          // ficha: es donde se ve para que sirve. Un campo en un
+          // formulario, sin el efecto a la vista, es como se juntan los
+          // campos que nadie completa.
+          var _zs = document.getElementById('dr-zona-slot');
+          if(_zs && typeof dmZonaDoctorHtml==='function')
+            _zs.innerHTML = dmZonaDoctorHtml(S.viewData);
+          if(typeof dmActoPreview==='function')
+            dmActoPreview(sorted, 'dr-acto-nuevo', S.viewData);
+        }catch(_e){ console.warn('[acto dr]', (_e&&_e.message)||_e); }
+
+        // ── Idem: el actograma del panel tambien es el SVG ──────────
+        // El llamado esta mas arriba, fuera de cualquier if: antes vivia
+        // adentro de este bloque y se habria ido con el.
         // Pillars
         const bedOffs=sorted.map(e=>e.bedtime?toOff(e.bedtime.slice(0,5)):null).filter(v=>v!==null);
         function mStd2(arr){if(!arr.length)return null;const m=arr.reduce((a,b)=>a+b,0)/arr.length;return{m,s:Math.sqrt(arr.reduce((a,b)=>a+(b-m)**2,0)/arr.length)};}
@@ -29772,6 +29075,17 @@ window.dmLogoPdf = dmLogoPdf;
 // exactamente al centro — acá sí, porque el eje es fijo.
 function dmActogramaPdf(doc, noches, x, y, w, altoFila){
   var MIN = 24*60;
+  // La paleta y el aclarado vienen del modulo del actograma. jsPDF no
+  // dibuja SVG, asi que el trazo no puede compartirse; lo que SI tiene
+  // que compartirse es lo unico que puede divergir sin que se note: los
+  // colores y la estadistica.
+  var P = (typeof DM_ACTO_PALETA === 'object' && DM_ACTO_PALETA) || {
+    sue:'#2E8B63', per:'#D4568A', ejer:'#E07A3F', pantSinLuz:'#7C3AED' };
+  var _claro = (typeof dmActoClaro === 'function') ? dmActoClaro : function(c){ return c; };
+  var _rgb = function(hex){
+    var h = String(hex||'').replace('#','');
+    return [parseInt(h.slice(0,2),16)||0, parseInt(h.slice(2,4),16)||0, parseInt(h.slice(4,6),16)||0];
+  };
   var hhmm = function(v){
     if(!v) return null;
     var p = String(v).slice(0,5).split(':');
@@ -29785,6 +29099,15 @@ function dmActogramaPdf(doc, noches, x, y, w, altoFila){
     if(a==null || b==null) return;
     var A = dm(a), B = dm(b);
     if(B <= A) B += 1440;
+    doc.rect(px(A), fy+off, px(Math.min(B,MIN))-px(A), alto, 'F');
+  };
+  // Igual que barra, pero descarta el tramo imposible en vez de darle la
+  // vuelta al reloj.
+  var barraTope = function(a, b, fy, alto, off, tope){
+    if(a==null || b==null) return;
+    var A = dm(a), B = dm(b);
+    if(B <= A) B += 1440;
+    if(tope && (B-A) > tope) return;
     doc.rect(px(A), fy+off, px(Math.min(B,MIN))-px(A), alto, 'F');
   };
 
@@ -29841,33 +29164,48 @@ function dmActogramaPdf(doc, noches, x, y, w, altoFila){
   // Se promedian como ANGULOS, no como números: el promedio aritmético de
   // 23:30 y 00:30 da 12:00, que es exactamente el mediodía y exactamente
   // lo contrario de la respuesta.
-  var medioCircular = function(campo){
-    var sx=0, sy=0, n=0;
-    noches.forEach(function(e){
-      var t = hhmm(e[campo]); if(t==null) return;
-      var a = (t/1440)*2*Math.PI; sx += Math.cos(a); sy += Math.sin(a); n++;
-    });
-    if(!n) return null;
-    var ang = Math.atan2(sy/n, sx/n); if(ang<0) ang += 2*Math.PI;
-    return Math.round(ang/(2*Math.PI)*1440) % 1440;
+  // La estadistica es la MISMA funcion que usa el actograma de pantalla
+  // (js/dormetria-actograma.js). Estaba duplicada aca con otro nombre y
+  // sin desvio: dos copias de la misma cuenta es como empezaron a
+  // divergir los tres actogramas que ya tiene esta app.
+  var _est = function(campo){
+    if(typeof dmEstadisticaHoraria !== 'function') return null;
+    return dmEstadisticaHoraria(noches.map(function(e){ return e[campo]; }));
   };
-  var mBed = medioCircular('bedtime');
+  var medioCircular = function(campo){ var s=_est(campo); return s ? s.media : null; };
+  var eBed = _est('bedtime');
+  var mBed = eBed ? eBed.media : null;
   // Se calcula UNA vez y se guarda. Llamarlo dos veces en la misma
   // expresion recorre las noches dos veces para contestar lo mismo, y
   // deja la puerta abierta a que una version diga una cosa y la otra,
   // otra. Ademas: si no hay get_up_time se usa wake_time, pero eso
   // cambia lo que la linea SIGNIFICA, asi que se devuelve cual se uso.
-  var _mUpGet = medioCircular('get_up_time');
-  var _usoLevantarse = (_mUpGet != null);
-  var mUp = _usoLevantarse ? _mUpGet : medioCircular('wake_time');
+  var _eUpGet = _est('get_up_time');
+  var _usoLevantarse = (_eUpGet != null);
+  var eUp = _usoLevantarse ? _eUpGet : _est('wake_time');
+  var mUp = eUp ? eUp.media : null;
   var txtH = function(t){ var hh=Math.floor(t/60), mm=t%60;
     return (hh<10?'0':'')+hh+':'+(mm<10?'0':'')+mm; };
   // Con la hora ESCRITA sobre cada linea. Dos punteadas de colores
   // parecidos sobre un dibujo con seis colores no se distinguen, y una
   // referencia que obliga a buscar cual es cual no sirve.
-  [[mBed,[26,74,58],'acostarse'],[mUp,[200,169,110],'levantarse']].forEach(function(par){
+  [[mBed,[21,128,61],'acostarse',eBed],[mUp,[180,83,9],'levantarse',eUp]].forEach(function(par){
     if(par[0]==null) return;
     var xx = px(dm(par[0]));
+    // Banda de +-1 desvio. Es lo que separa un horario estable de uno
+    // que promedia igual y salta tres horas; el promedio solo no
+    // distingue esos dos pacientes y clinicamente son opuestos.
+    var st = par[3];
+    if(st && st.sd > 0 && st.sd < 720){
+      doc.setFillColor(par[1][0],par[1][1],par[1][2]);
+      var gl = doc.GState ? doc.GState({opacity:0.13}) : null;
+      if(gl) doc.setGState(gl);
+      var A = dm(par[0]-st.sd), B = dm(par[0]+st.sd);
+      if(B > A) doc.rect(px(A), y, px(B)-px(A), alto, 'F');
+      else { doc.rect(px(A), y, px(MIN)-px(A), alto, 'F');
+             doc.rect(px(0), y, px(B)-px(0), alto, 'F'); }
+      if(doc.GState) doc.setGState(doc.GState({opacity:1}));
+    }
     doc.setDrawColor(par[1][0],par[1][1],par[1][2]);
     doc.setLineWidth(0.6); doc.setLineDashPattern([1.2,1],0);
     doc.line(xx, y, xx, y+alto);
@@ -29893,64 +29231,79 @@ function dmActogramaPdf(doc, noches, x, y, w, altoFila){
     var desp = hhmm(e.wake_time);
     var pie  = hhmm(e.get_up_time) != null ? hhmm(e.get_up_time) : desp;
 
-    // Pantallas: tramo ANTES de acostarse, para que se vea la proximidad,
-    // que es lo que importa y no la cantidad de minutos.
+    // ── Los colores salen de la MISMA paleta que la pantalla ───────
+    //
+    // Estaban escritos a mano y habian derivado: la siesta era azul aca
+    // y verde alla, el sueno #1A4A3A aca y #2E8B63 alla. El mismo dato
+    // con dos colores segun donde se lo mire es lo que hace que un
+    // paciente y su profesional discutan sobre dos dibujos distintos.
+    //
+    // El informe va SIEMPRE en version clara: fondo blanco, sin capa de
+    // luz. Por eso las pantallas van en violeta y no en blanco; el
+    // blanco solo significa "emite luz" sobre la noche pintada.
+    var ALTO = altoFila*0.60, OFF = altoFila*0.17;
+    var per = (typeof dmEsPeriodo==='function') ? dmEsPeriodo(e) : false;
+    var pleno = per ? P.per : P.sue;
+    var fill = function(hex){ var c = _rgb(hex); doc.setFillColor(c[0],c[1],c[2]); };
+
     var pant = parseInt(e.screen_minutes,10);
     if(cama!=null && !isNaN(pant) && pant>0){
-      doc.setFillColor(148,163,184);
-      barra(cama - Math.min(pant,180), cama, fy, altoFila*0.18, altoFila*0.06);
+      fill(P.pantSinLuz);
+      barra(cama - Math.min(pant,180), cama, fy, ALTO, OFF);
     }
-    // Latencia: de acostarse a dormirse, tenue.
     var lat = parseInt(e.sleep_latency_mins,10);
     if(cama!=null && !isNaN(lat) && lat>0){
-      doc.setFillColor(167,196,183);
-      barra(cama, cama+Math.min(lat,240), fy, altoFila*0.56, altoFila*0.2);
+      fill(_claro(pleno, 20));
+      barra(cama, cama+Math.min(lat,240), fy, ALTO, OFF);
     }
-    // Sueño. Rosa si esa noche hubo menstruación, igual que en la app.
     if(cama!=null && desp!=null){
-      var per = (typeof dmEsPeriodo==='function') ? dmEsPeriodo(e) : false;
-      if(per) doc.setFillColor(194,84,125); else doc.setFillColor(26,74,58);
-      barra(cama + (isNaN(lat)?0:Math.min(lat,240)), desp, fy, altoFila*0.56, altoFila*0.2);
+      fill(pleno);
+      barra(cama + (isNaN(lat)?0:Math.min(lat,240)), desp, fy, ALTO, OFF);
     }
-    // En cama ya despierto/a: de despertar a levantarse.
+    // En cama ya despierto/a. Con tope: una salida anotada antes del
+    // despertar —cinco minutos al reves, un tipeo— daba la vuelta al
+    // reloj y pintaba un dia entero en la cama.
     if(desp!=null && pie!=null && pie!==desp){
-      doc.setFillColor(203,213,225);
-      barra(desp, pie, fy, altoFila*0.56, altoFila*0.2);
+      fill(_claro(pleno, 28));
+      barraTope(desp, pie, fy, ALTO, OFF, 6*60);
     }
-    // Siestas.
+    // Siesta: el MISMO verde que el sueno nocturno y el mismo espesor,
+    // para que se lea de un vistazo que es sueno.
     try{
       var det = e.naps_detail || e.nap_detail;
       if(typeof det === 'string' && det) det = JSON.parse(det);
-      // AZUL, igual que en la app (#185fa5). El PDF la pintaba de verde
-      // menta: el mismo dato con dos colores segun donde se lo mire es
-      // exactamente lo que hace que un paciente y su profesional discutan
-      // sobre dos dibujos distintos.
-      doc.setFillColor(24,95,165);
+      fill(P.sue);
       if(Array.isArray(det) && det.length){
         det.forEach(function(n){
           var s0 = hhmm(n && (n.start||n.inicio));
           var du = parseInt(n && (n.duration||n.dur),10) || 30;
-          if(s0!=null) barra(s0, s0+du, fy, altoFila*0.3, altoFila*0.24);
+          if(s0!=null) barra(s0, s0+Math.min(du,300), fy, ALTO, OFF);
         });
       }else{
         var s1 = hhmm(e.nap_start);
         var d1 = parseInt(e.nap_minutes,10);
-        if(s1!=null && !isNaN(d1) && d1>0) barra(s1, s1+d1, fy, altoFila*0.3, altoFila*0.24);
+        if(s1!=null && !isNaN(d1) && d1>0) barra(s1, s1+Math.min(d1,300), fy, ALTO, OFF);
       }
     }catch(_){}
-    // Marcas puntuales: ejercicio, cafeína y alcohol, en la hora en que
-    // ocurrieron. Un triangulito, un punto y un rombo: tres formas, no
-    // tres colores, para que se distingan impresas en blanco y negro.
+    // Ejercicio: barra naranja en la misma linea, no un triangulito. El
+    // triangulo no decia cuanto duro y en el celular no se veia.
+    var _ef = hhmm(e.exercise_end), _em = parseInt(e.exercise_mins,10);
+    if(_ef!=null && !isNaN(_em) && _em>0){
+      fill(P.ejer);
+      barra(_ef - Math.min(_em,240), _ef, fy, ALTO, OFF);
+    }
+    // Cafeina y alcohol siguen como marcas puntuales debajo: no tienen
+    // duracion registrada, asi que una barra mentiria sobre su extension.
+    // Un punto y un rombo: dos formas, no dos colores, para que se
+    // distingan impresas en blanco y negro.
     var marca = function(t, forma, rgb){
       if(t==null) return;
-      var cx = px(dm(t)), cy = fy + altoFila*0.90, s = altoFila*0.16;
+      var cx = px(dm(t)), cy = fy + altoFila*0.90, s = altoFila*0.14;
       doc.setFillColor(rgb[0],rgb[1],rgb[2]);
-      if(forma==='tri') doc.triangle(cx-s, cy+s, cx+s, cy+s, cx, cy-s, 'F');
-      else if(forma==='rombo') doc.triangle(cx-s, cy, cx, cy-s, cx+s, cy, 'F'),
-                               doc.triangle(cx-s, cy, cx, cy+s, cx+s, cy, 'F');
+      if(forma==='rombo') doc.triangle(cx-s, cy, cx, cy-s, cx+s, cy, 'F'),
+                          doc.triangle(cx-s, cy, cx, cy+s, cx+s, cy, 'F');
       else doc.circle(cx, cy, s*0.8, 'F');
     };
-    marca(hhmm(e.exercise_end), 'tri', [21,128,61]);
     marca(hhmm(e.last_caffeine_time), 'punto', [120,53,15]);
     marca(hhmm(e.last_alcohol_time), 'rombo', [136,19,55]);
   });
@@ -29959,6 +29312,7 @@ function dmActogramaPdf(doc, noches, x, y, w, altoFila){
   doc.rect(x, y, w, alto);
 
   return { mBed: mBed!=null?txtH(mBed):null, mUp: mUp!=null?txtH(mUp):null,
+           sdBed: eBed?eBed.sd:null, sdUp: eUp?eUp.sd:null,
            usoLevantarse: _usoLevantarse };
 }
 window.dmActogramaPdf = dmActogramaPdf;
@@ -30423,17 +29777,24 @@ async function exportInformeParaProfesional(modo, sujeto){
         // Se acomodan en varias lineas segun el ancho real del texto, no
         // en una fila fija: con nombres largos, una fila fija se sale de
         // la hoja y nadie lo ve hasta imprimirlo.
+        // Los colores de la referencia salen de la MISMA paleta que el
+        // dibujo. Escritos a mano acá, cada cambio de color en el
+        // actograma dejaba la referencia nombrando un color que ya no
+        // estaba en la hoja, y nadie lo nota leyendo el código.
+        const _P = (typeof DM_ACTO_PALETA==='object' && DM_ACTO_PALETA) || {};
+        const _cl = (typeof dmActoClaro==='function') ? dmActoClaro : function(c){ return c; };
+        const _h2r = function(hex){ const h=String(hex||'').replace('#','');
+          return [parseInt(h.slice(0,2),16)||0, parseInt(h.slice(2,4),16)||0, parseInt(h.slice(4,6),16)||0]; };
         const _REFS = [
-          ['barra',[26,74,58],        'dormido'],
-          ['barra',[167,196,183],     'acostado/a sin dormir (latencia)'],
-          ['barra',[203,213,225],     'despierto/a en la cama'],
-          ['barra',[24,95,165],       'siesta'],
-          ['barra',[148,163,184],     'pantallas antes de acostarse'],
-          ['barra',[194,84,125],      'per\u00edodo menstrual'],
-          ['tri',  [21,128,61],       'fin del ejercicio'],
-          ['punto',[120,53,15],       '\u00faltima cafe\u00edna'],
-          ['rombo',[136,19,55],       '\u00faltimo alcohol'],
-          ['fondo',[243,244,246],     'noche que termina en ma\u00f1ana libre']
+          ['barra',_h2r(_P.sue||'#2E8B63'),             'dormido (de noche y en siestas)'],
+          ['barra',_h2r(_cl(_P.sue||'#2E8B63',20)),     'acostado/a sin dormir (latencia)'],
+          ['barra',_h2r(_cl(_P.sue||'#2E8B63',28)),     'despierto/a en la cama'],
+          ['barra',_h2r(_P.per||'#D4568A'),             'per\u00edodo menstrual'],
+          ['barra',_h2r(_P.pantSinLuz||'#7C3AED'),      'pantallas antes de acostarse'],
+          ['barra',_h2r(_P.ejer||'#E07A3F'),            'ejercicio (ancho = duraci\u00f3n)'],
+          ['punto',[120,53,15],                         '\u00faltima cafe\u00edna'],
+          ['rombo',[136,19,55],                         '\u00faltimo alcohol'],
+          ['fondo',[243,244,246],                       'noche que termina en ma\u00f1ana libre']
         ];
         doc.setFont('helvetica','normal'); doc.setFontSize(6.2);
         let _cx = mg, _filaRef = 0;
@@ -30459,11 +29820,16 @@ async function exportInformeParaProfesional(modo, sujeto){
         y += (_filaRef+1)*3.6 + 1.5;
         if(_prom && (_prom.mBed || _prom.mUp)){
           doc.setFont('helvetica','normal'); doc.setFontSize(7.2); doc.setTextColor(90,100,110);
-          doc.text('Líneas punteadas: hora promedio de acostarse ('+(_prom.mBed||'—')+
-                   ', verde) y de '+(_prom.usoLevantarse?'levantarse':'despertar')+
-                   ' ('+(_prom.mUp||'—')+', dorada). '+
-                   'Promediadas como ángulos horarios, no como números: el promedio de 23:30 y 00:30 es 00:00, no el mediodía.', mg, y);
-          y += 3.4;
+          const _tp = doc.splitTextToSize(
+            'Líneas punteadas: hora promedio de acostarse ('+(_prom.mBed||'—')+
+            (_prom.sdBed!=null?' ± '+_prom.sdBed+' min':'')+', verde) y de '+
+            (_prom.usoLevantarse?'levantarse':'despertar')+' ('+(_prom.mUp||'—')+
+            (_prom.sdUp!=null?' ± '+_prom.sdUp+' min':'')+', naranja). '+
+            'La banda alrededor de cada línea es ±1 desvío: cuanto más ancha, más irregular el horario. '+
+            'Promediadas como ángulos horarios, no como números: el promedio de 23:30 y 00:30 es 00:00, no el mediodía.',
+            W-mg*2);
+          doc.text(_tp, mg, y);
+          y += _tp.length*2.9 + 0.8;
         }
         // La convención, dicha en el informe. Es lo que un colega va a
         // repreguntar, y la respuesta tiene que estar en el papel.
@@ -33861,9 +33227,9 @@ const DM_TOURS = {
         padding: 8
       },
       {
-        target: '#diary-chart-actogram',
+        target: '#pat-acto-nuevo',
         title: '📈 Actograma',
-        body: 'Cada fila es una noche. Las barras verdes muestran cuándo estás dormido/a; las azules las siestas; los recuadros blancos con borde naranja los despertares nocturnos. Las líneas punteadas son tus horarios promedio.',
+        body: 'Cada fila es una noche, con la medianoche al centro. El verde es el tiempo dormido —de noche y en siestas—; el verde claro, el tiempo en cama sin dormir. Las líneas punteadas son tus horarios promedio y la banda alrededor, cuánto varían. Tocá una fila para ver esa noche en detalle.',
         placement: 'top',
         padding: 8
       },

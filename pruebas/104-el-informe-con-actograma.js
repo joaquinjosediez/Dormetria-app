@@ -68,10 +68,22 @@ r.seccion('2 · Las barras caen donde corresponde:');
   // en el teléfono de un paciente.
   const { jsPDF } = require('jspdf');
   const real = new jsPDF({ orientation:'portrait', unit:'mm', format:'a4' });
+  // El color del sueño se lee de la PALETA, no se escribe a mano acá.
+  // Escrito a mano, el día que el actograma cambió de #1A4A3A a #2E8B63
+  // esta prueba dejó de encontrar barras y dijo "no dibuja ninguna", que
+  // es un diagnóstico falso sobre el código y verdadero sobre sí misma.
+  const _pal = (function(){
+    const w = {};
+    new Function('window', require('fs').readFileSync(
+      require('path').join(C.RAIZ,'js','dormetria-actograma.js'),'utf8'))(w);
+    return w.DM_ACTO_PALETA;
+  })();
+  const _rgbSue = (function(h){ h = String(_pal.sue).replace('#','');
+    return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)].join(','); })();
   let fill = null; const barras = []; const lineas = [];
   const doc = Object.create(real);
   doc.setFillColor = function(a,b,c){ fill = a+','+b+','+c; return real.setFillColor(a,b,c); };
-  doc.rect = function(x,y,w,h,st){ if(st==='F' && fill==='26,74,58') barras.push({x,w}); return real.rect(x,y,w,h,st); };
+  doc.rect = function(x,y,w,h,st){ if(st==='F' && fill===_rgbSue) barras.push({x,w}); return real.rect(x,y,w,h,st); };
   doc.line = function(x1,y1,x2,y2){ lineas.push(x1); return real.line(x1,y1,x2,y2); };
 
   const X = 30, W = 150;

@@ -54,8 +54,17 @@ r.seccion('3 · El eje del actograma: el texto prometía de más');
 // más interesantes.
 r.ok(/function _actoAxisMax\(\.\.\.barArrays\)/.test(app), 'el eje se estira con los datos');
 r.ok(/Math\.min\(30, Math\.ceil\(maxEnd\/2\)\*2\)/.test(app), 'con tope de 30 h');
-r.ok(!/con la medianoche al centro/.test(app),
-     'y el encabezado ya no promete que la medianoche queda al centro');
+// mod327: el actograma pasó a un SVG con eje FIJO de mediodía a
+// mediodía, así que la medianoche sí queda siempre exactamente al
+// centro y la frase volvió, ahora siendo cierta. Lo que se controla es
+// que el eje sea fijo y que el corte del mediodía no sea silencioso:
+// quien se levanta 14:00 perdía dos horas de sueño del dibujo.
+r.ok(/pos = function\(m\)\{ return \(\(\(\(m-720\)/.test(app),
+     'el eje del actograma nuevo es fijo de mediodía a mediodía');
+r.ok(/cortado: B > MIN/.test(app),
+     'una barra que pasa del mediodía se marca como cortada');
+r.ok(/if\(t\.cortado && t\.w > 0\.15\)/.test(app),
+     'y el corte se dibuja, no se esconde');
 r.ok(/el eje se estira para que no quede nada cortado/.test(app),
      'ahora explica por qué a veces la fila es más larga');
 

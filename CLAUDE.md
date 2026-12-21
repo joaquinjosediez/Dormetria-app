@@ -54,7 +54,8 @@ cambió no tenga nada que ver con lo que usa. Por eso:
 - **Todo subsistema nuevo nace en su propio archivo** en `js/`, aunque sea
   chico. No se agrega a `index.html` "por ahora".
 - Módulos actuales: `sleep-metrics`, `motor-orientacion`, `summary-nuevo`,
-  `render-resumen`, `tcci`. Se cargan con `<script src>` y hash de
+  `render-resumen`, `tcci`, `tabla-orden`, `motor-sugerencias`,
+  `ubicacion`, `actograma`. Se cargan con `<script src>` y hash de
   contenido, **antes** del bloque inline.
 - Un módulo puede usar globales del inline (`S`, `db`, `toast`, `escHtml`,
   `showScreen`…) porque los usa en tiempo de ejecución, no al cargar. Lo que
