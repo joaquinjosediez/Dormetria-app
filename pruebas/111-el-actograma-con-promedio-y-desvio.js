@@ -132,8 +132,43 @@ assert.ok(/src="js\/dormetria-actograma\.js/.test(html),
   'index.html no carga el módulo del actograma');
 const app = C.leerApp();
 assert.ok(/function dmActoPreview/.test(app), 'falta dmActoPreview');
-assert.ok(/dmActoPreview\(sorted\)/.test(app), 'nadie llama a dmActoPreview');
 assert.ok(/id="pat-acto-nuevo"/.test(html), 'falta el contenedor pat-acto-nuevo');
+assert.ok(/id="dr-acto-nuevo"/.test(html), 'falta el contenedor dr-acto-nuevo');
+
+// ── Los dos perfiles usan LA MISMA función ──────────────────────────
+// El actograma de siempre está escrito tres veces y dos veces hubo que
+// corregir que mostraran cosas distintas de los mismos datos. Si acá
+// aparece un segundo dibujante, empieza la misma historia.
+assert.equal((app.match(/function dmActoPreview/g)||[]).length, 1,
+  'hay más de una función que dibuja el actograma nuevo');
+assert.ok(/dmActoPreview\(sorted, 'pat-acto-nuevo', S\.user\)/.test(app),
+  'el diario del paciente no llama a dmActoPreview con su propio usuario');
+
+// ── Y el panel usa la provincia DEL PACIENTE ────────────────────────
+// Pasar S.user acá le dibujaría a un paciente de Ushuaia el amanecer de
+// la ciudad del profesional que lo está mirando. El dato sería falso y
+// nadie lo notaría: el gráfico se ve igual de prolijo.
+assert.ok(/dmActoPreview\(sorted, 'dr-acto-nuevo', S\.viewData\)/.test(app),
+  'el panel profesional no pasa los datos del paciente (S.viewData)');
+assert.ok(!/dmActoPreview\([^)]*'dr-acto-nuevo'[^)]*S\.user/.test(app),
+  'el panel profesional usa la provincia del profesional, no la del paciente');
+
+// ── El interruptor de la capa de luz ────────────────────────────────
+// Apagada se imprime sin fondo negro y sin tapar las barras.
+assert.ok(/function dmActoLuzOn/.test(app) && /function dmActoLuzToggle/.test(app),
+  'falta el interruptor de la capa de luz');
+assert.ok(/localStorage\.setItem\('dm_acto_luz'/.test(app),
+  'el interruptor no recuerda la elección: habría que apagarlo cada vez');
+// Apagar la capa tiene que redibujar los dos destinos, no solo el que
+// se está mirando: el profesional puede tener los dos en pantalla.
+assert.ok(/dmActoLuzToggle[\s\S]{0,600}pat-acto-nuevo[\s\S]{0,400}dr-acto-nuevo/.test(app),
+  'apagar la capa no redibuja ambos perfiles');
+// Y con la capa apagada el dibujo no puede traer fondo de luz.
+const apagado = svg(noches, { zona: zona, sinLuz: true });
+assert.ok(apagado.indexOf('linearGradient') === -1,
+  'con la capa apagada sigue dibujando las horas de luz');
+assert.ok(/fill="#7C3AED"/i.test(apagado),
+  'con la capa apagada las pantallas tienen que volver al violeta');
 // En producción no se dibuja: la vista previa es solo de staging.
 assert.ok(/APP_VERSION\|\|''\)\.slice\(0,3\) !== 'stg'/.test(app),
   'dmActoPreview no está limitada a staging');
@@ -150,7 +185,7 @@ assert.ok(/fill="#FFFFFF"/i.test(conLuz),
 assert.ok(!/fill="#7C3AED"/i.test(conLuz),
   'con capa de luz las pantallas no deberían ir en violeta');
 // Y la referencia de la app tiene que seguir al dibujo, no al revés.
-assert.ok(/zona \? '<span><i style="background:#fff/.test(app),
+assert.ok(/zUsar \? '<span><i style="background:#fff/.test(app),
   'la referencia de pantallas no cambia con la capa de luz');
 
 console.log('OK 111 — actograma: promedio circular, banda de ±1 SD, capa de luz opcional');

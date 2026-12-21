@@ -32,7 +32,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer crossorigin="anonymous" onerror="window._chartFailed=true"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js" defer crossorigin="anonymous" onerror="console.warn('chartjs-adapter no cargó')"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3/dist/chartjs-plugin-annotation.min.js" defer crossorigin="anonymous"></script>
-<link rel="stylesheet" href="css/styles.css?v=mod323-2b39cf81">
+<link rel="stylesheet" href="css/styles.css?v=mod324-2b39cf81">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -1397,15 +1397,15 @@
 
 <!-- Modularización (paso 1): helpers de métricas de sueño en archivo aparte.
      Debe cargar ANTES del script principal para que sus funciones existan. -->
-<script src="js/dormetria-sleep-metrics.js?v=mod323-e49c20eb"></script>
-<script src="js/dormetria-motor-orientacion.js?v=mod323-b71206d1"></script>
-<script src="js/dormetria-summary-nuevo.js?v=mod323-e82cc1d4"></script>
-<script src="js/dormetria-render-resumen.js?v=mod323-6d21577d"></script>
-<script src="js/dormetria-tcci.js?v=mod323-a72b2624"></script>
-<script src="js/dormetria-tabla-orden.js?v=mod323-634bff20"></script>
-<script src="js/dormetria-motor-sugerencias.js?v=mod323-f660c354"></script>
-<script src="js/dormetria-ubicacion.js?v=mod323-c8884ad7"></script>
-<script src="js/dormetria-actograma.js?v=mod323-c69b1f69"></script>
+<script src="js/dormetria-sleep-metrics.js?v=mod324-e49c20eb"></script>
+<script src="js/dormetria-motor-orientacion.js?v=mod324-b71206d1"></script>
+<script src="js/dormetria-summary-nuevo.js?v=mod324-e82cc1d4"></script>
+<script src="js/dormetria-render-resumen.js?v=mod324-6d21577d"></script>
+<script src="js/dormetria-tcci.js?v=mod324-a72b2624"></script>
+<script src="js/dormetria-tabla-orden.js?v=mod324-634bff20"></script>
+<script src="js/dormetria-motor-sugerencias.js?v=mod324-f660c354"></script>
+<script src="js/dormetria-ubicacion.js?v=mod324-c8884ad7"></script>
+<script src="js/dormetria-actograma.js?v=mod324-c69b1f69"></script>
 <script>
 
 // Detect file:// protocol - CDN scripts won't load, show helpful message
@@ -1424,7 +1424,7 @@ if(window.location.protocol === 'file:'){
 
 // v20260520-final
 const SU='https://sojvsbwpqdwjuvezdhby.supabase.co';
-const APP_VERSION='mod323';
+const APP_VERSION='mod324';
 
 // ─── PWA: registro del service worker e instalación ───
 // ─── PUSH TERCIARIZADO (OneSignal) ────────────────────────────────────────
@@ -15376,7 +15376,11 @@ async function showDiaryTab_(tab){
         // donde se ve para que sirve.
         try{ if(typeof dmSugerirCiudad==='function') setTimeout(function(){ dmSugerirCiudad('pat-acto-ciudad'); }, 60); }catch(_){}
         // Vista previa del actograma nuevo. Solo dibuja en staging.
-        try{ if(typeof dmActoPreview==='function') setTimeout(function(){ dmActoPreview(sorted); }, 80); }catch(_){}
+        // Se guardan las noches para poder redibujar cuando se apaga o
+        // se enciende la capa de luz, sin volver a consultar nada.
+        window._dmActoNochesPat = sorted;
+        try{ if(typeof dmActoPreview==='function')
+          setTimeout(function(){ dmActoPreview(sorted, 'pat-acto-nuevo', S.user); }, 80); }catch(_){}
         const weekendRows=sorted.map((e,i)=>{const d=new Date(e.diary_date+'T12:00:00');const isFreeDay=e.day_type==='free';const isWeekend=d.getDay()===0||d.getDay()===6;return(isFreeDay||isWeekend)?i:null;}).filter(i=>i!==null);
         // Noches con período menstrual (marcador en notes)
         const periodNights=sorted.map((e,i)=>dmEsPeriodo(e)?i:null).filter(i=>i!==null);
@@ -17585,29 +17589,76 @@ window.dmPosponerCiudad = dmPosponerCiudad;
 // Se enciende solo cuando APP_VERSION empieza con 'stg', que es lo que
 // escribe herramientas/publicar.py en la copia de staging. En
 // producción esta función no dibuja nada.
-function dmActoPreview(noches){
+//
+// UNA función para los dos perfiles. El actograma de siempre está
+// escrito tres veces —paciente, profesional, informe— y ya hubo que
+// corregir dos veces que mostraran cosas distintas de los mismos datos.
+// Repetir el dibujo nuevo sería repetir esa historia desde el día uno.
+
+// ── El interruptor de la capa de luz ─────────────────────────────
+//
+// Apagada, el actograma queda sobre fondo blanco: se lee más limpio y
+// se imprime sin gastar tinta ni tapar las barras con un fondo negro.
+// Es una preferencia de quien mira, no del paciente: el profesional la
+// apaga una vez y queda apagada para todos sus pacientes.
+function dmActoLuzOn(){
+  try{ return localStorage.getItem('dm_acto_luz') !== 'off'; }catch(_){ return true; }
+}
+function dmActoLuzToggle(){
+  try{ localStorage.setItem('dm_acto_luz', dmActoLuzOn() ? 'off' : 'on'); }catch(_){}
+  // Se redibujan los dos destinos posibles. El que no existe se ignora
+  // solo, así no hace falta saber desde qué pantalla se tocó el botón.
+  try{ if(window._dmActoNochesPat) dmActoPreview(window._dmActoNochesPat, 'pat-acto-nuevo', (S&&S.user)||null); }catch(_){}
+  try{ if(window._dmActoNochesDr)  dmActoPreview(window._dmActoNochesDr,  'dr-acto-nuevo',  (S&&S.viewData)||null); }catch(_){}
+}
+window.dmActoLuzOn     = dmActoLuzOn;
+window.dmActoLuzToggle = dmActoLuzToggle;
+
+function dmActoPreview(noches, idDestino, persona){
+  idDestino = idDestino || 'pat-acto-nuevo';
   try{
     if(String(APP_VERSION||'').slice(0,3) !== 'stg') return;
-    var el = document.getElementById('pat-acto-nuevo');
+    var el = document.getElementById(idDestino);
     if(!el || typeof dmActogramaSVG !== 'function') return;
     var N = (noches||[]).filter(function(e){ return e.bedtime && e.wake_time; });
     if(N.length < 3){ el.innerHTML = ''; return; }
 
-    var zona = null, precision = '';
+    // Qué persona es depende de la pantalla: en el diario es quien está
+    // usando la app, en el panel es el paciente que se está mirando. La
+    // provincia que importa es siempre la del paciente, nunca la del
+    // profesional — si no, a un médico de Jujuy le dibujaríamos el sol
+    // de Jujuy sobre las noches de un paciente de Ushuaia.
+    var quien = persona || (S && S.user) || null;
+
+    var hayZona = false, zona = null, precision = '';
     try{
-      if(typeof dmHayCapaDeLuz === 'function' && dmHayCapaDeLuz(S.user)){
-        zona = dmZona(S.user.provincia);
-        if(zona && typeof dmPrecisionLuz === 'function') precision = dmPrecisionLuz(S.user) || '';
+      if(typeof dmHayCapaDeLuz === 'function' && dmHayCapaDeLuz(quien)){
+        hayZona = true;
+        zona = dmZona(quien.provincia);
+        if(zona && typeof dmPrecisionLuz === 'function') precision = dmPrecisionLuz(quien) || '';
       }
     }catch(_){}
+    var luz = dmActoLuzOn();
+    var zUsar = (luz && zona) ? zona : null;
 
-    var svg = dmActogramaSVG(N, { zona: zona, id: 'pv' });
+    var svg = dmActogramaSVG(N, { zona: zUsar, id: idDestino.slice(0,3) });
     var pie = (typeof dmResumenHorarios === 'function') ? dmResumenHorarios(N) : '';
 
+    var boton = hayZona
+      ? '<button onclick="dmActoLuzToggle()" style="border:1px solid rgba(0,0,0,.16);'+
+        'background:'+(luz?'#1a4a3a':'#fff')+';color:'+(luz?'#fff':'#444')+';border-radius:20px;'+
+        'padding:4px 11px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap">'+
+        (luz ? '\u2600\ufe0f Luz del d\u00eda: s\u00ed' : '\u2600\ufe0f Luz del d\u00eda: no')+'</button>'
+      : '';
+
     el.innerHTML =
-      '<div style="margin-top:18px;border:1px solid rgba(200,169,110,.5);border-radius:12px;overflow:hidden">'+
-      '<div style="background:rgba(200,169,110,.14);padding:7px 11px;font-size:11.5px;font-weight:600;color:#7a5c22">'+
-        'Vista previa \u2014 actograma nuevo'+(zona ? ' \u00b7 '+escHtml(zona.nombre)+(precision?' ('+escHtml(precision)+')':'') : ' \u00b7 sin capa de luz')+
+      '<div style="margin-top:18px;border:1px solid rgba(200,169,110,.5);border-radius:12px;overflow:hidden;background:#fff">'+
+      '<div style="background:rgba(200,169,110,.14);padding:7px 11px;font-size:11.5px;font-weight:600;'+
+        'color:#7a5c22;display:flex;align-items:center;gap:9px;justify-content:space-between">'+
+        '<span>Vista previa \u2014 actograma nuevo'+
+          (hayZona ? ' \u00b7 '+escHtml(zona.nombre)+(precision?' ('+escHtml(precision)+')':'')
+                   : ' \u00b7 sin provincia cargada')+'</span>'+
+        boton+
       '</div>'+
       '<div style="padding:10px 8px 6px">'+svg+'</div>'+
       (pie ? '<div style="padding:0 11px 9px;font-size:11px;line-height:1.5;color:var(--label-2)">'+escHtml(pie)+'</div>' : '')+
@@ -17618,22 +17669,23 @@ function dmActoPreview(noches){
         // El color de las pantallas cambia con la capa de luz: blanco
         // sobre la noche pintada, violeta sobre el fondo claro. Si la
         // referencia no lo sigue, dice un color que no está en el dibujo.
-        (zona ? '<span><i style="background:#fff;border:1px solid #334155"></i>Pantallas</span>'
-              : '<span><i style="background:#7C3AED"></i>Pantallas</span>')+
+        (zUsar ? '<span><i style="background:#fff;border:1px solid #334155"></i>Pantallas</span>'
+               : '<span><i style="background:#7C3AED"></i>Pantallas</span>')+
         '<span><i style="background:#E07A3F"></i>Ejercicio</span>'+
-        (zona ? '<span><i style="background:#C8E4F8"></i>Luz de d\u00eda</span>'+
-                '<span><i style="background:#F2C777"></i>Amanecer / atardecer</span>'+
-                '<span><i style="background:#141F38"></i>Noche</span>' : '')+
-        '<span><i style="background:rgba(26,74,58,.18)"></i>Promedio \u00b11 desv\u00edo</span>'+
+        (zUsar ? '<span><i style="background:#C8E4F8"></i>Luz de d\u00eda</span>'+
+                 '<span><i style="background:#F2C777"></i>Amanecer / atardecer</span>'+
+                 '<span><i style="background:#141F38"></i>Noche</span>' : '')+
+        '<span><i style="background:rgba(21,128,61,.3)"></i>Promedio \u00b11 desv\u00edo</span>'+
       '</div>'+
       '<div style="padding:0 11px 11px;font-size:10.5px;line-height:1.5;color:var(--label-3)">'+
         'El fondo m\u00e1s oscuro marca los d\u00edas libres. No significa menos luz: es solo para distinguirlos.'+
+        (hayZona && !luz ? ' La capa de luz est\u00e1 apagada \u2014 as\u00ed es como sale impreso.' : '')+
       '</div>'+
       '</div>';
   }catch(e){
     // Que falle la vista previa no puede romper el actograma de siempre.
     console.warn('[acto-preview]', (e&&e.message)||e);
-    var d = document.getElementById('pat-acto-nuevo');
+    var d = document.getElementById(idDestino);
     if(d) d.innerHTML = '<div style="margin-top:12px;padding:10px;border-radius:9px;background:#fffbeb;'+
       'color:#b45309;font-size:11.5px">La vista previa no se pudo dibujar: '+escHtml((e&&e.message)||'error')+'</div>';
   }
@@ -22468,6 +22520,7 @@ async function showDrPTab_(tab){
             <div id="dr-acto-inner"><canvas id="dr-acto-chart" aria-label="Actograma" style="min-width:340px"></canvas></div>
           </div>
           <div id="dr-acto-regla"></div>
+          <div id="dr-acto-nuevo"></div>
           <div style="display:flex;gap:16px;font-size:11.5px;color:#3f3f46;margin:6px 0 4px;flex-wrap:wrap">
             <span><span style="display:inline-block;width:10px;height:10px;background:#1a4a3a;border-radius:2px;margin-right:3px;vertical-align:middle"></span>Sueño nocturno</span>
             <span><span style="display:inline-block;width:10px;height:10px;background:#185fa5;border-radius:2px;margin-right:3px;vertical-align:middle"></span>Siesta</span>
@@ -22696,6 +22749,12 @@ async function showDrPTab_(tab){
               const sc=document.getElementById('dr-acto-scroll');
               if(ch && sc && sc.clientWidth>340) ch.resize(sc.clientWidth-2, H);
               dmReglaHoraria(ch, 'dr-acto-regla');
+              // Vista previa del actograma nuevo, misma función que el
+              // paciente. La provincia que se usa es la del PACIENTE
+              // (S.viewData), no la del profesional que está mirando.
+              window._dmActoNochesDr = sorted;
+              if(typeof dmActoPreview==='function')
+                dmActoPreview(sorted, 'dr-acto-nuevo', S.viewData);
             }catch(_){}
           }, 140);
           // Discriminar días libres: igual lógica que el paciente. day_type==='free' OR sáb/dom.
