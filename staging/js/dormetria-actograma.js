@@ -58,9 +58,10 @@
     dia:'#C8E4F8', cre:'#F2C777', noche:'#141F38',
     sue:'#2E8B63', per:'#D4568A', ejer:'#E07A3F',
     pant:'#FFFFFF', pantSinLuz:'#7C3AED',
-    // Despertar nocturno: ámbar, no blanco. Ver el comentario en el
-    // dibujo del despertar.
-    desp:'#F6C76A', despBorde:'#B45309',
+    // El despertar nocturno NO tiene color propio: usa el mismo verde
+    // claro que el resto del tiempo despierto en la cama. Un color
+    // suelto en la paleta que nadie dibuja es como vuelven a
+    // divergir los colores.
     // Cada promedio tiene DOS tonos: uno oscuro que se lee sobre el
     // fondo de día y uno claro que se lee sobre la noche pintada.
     camaOsc:'#15803d', camaCla:'#7EE8A4',
@@ -244,11 +245,15 @@
     });
 
     // ── Rejilla ──────────────────────────────────────────────────
+    // Cada 2 h, tenue. Se dibuja ANTES que las barras, así que las
+    // barras corren por encima y no quedan cortadas por la rejilla:
+    // una línea que parte una barra de sueño se lee como si ahí
+    // hubiera pasado algo.
     var rejilla = '', HORAS = EJE/60;
-    for(var h = 0; h <= HORAS; h += 3){
+    for(var h = 0; h <= HORAS; h += 2){
       var gx = X0 + h/HORAS*W;
       rejilla += '<line x1="'+gx.toFixed(1)+'" y1="0" x2="'+gx.toFixed(1)+'" y2="'+alto+
-                 '" stroke="#8fa0bd" stroke-width="'+f(0.45)+'" opacity="0.28"/>';
+                 '" stroke="#64748b" stroke-width="'+f(0.4)+'" opacity="0.18"/>';
     }
 
     // ── Las barras ───────────────────────────────────────────────
@@ -305,27 +310,28 @@
           var t0 = _min(a && (a.time || a.start || a.hora));
           var dd = parseInt(a && (a.duration || a.dur || a.minutos), 10);
           if(t0 == null) return;
-          // ── NO blanco, y NO de altura plena ────────────────────
+          // ── El MISMO verde claro que "en cama despierto" ───────
           //
-          // Era un bloque blanco de altura plena con un contorno de
-          // 0,4 px, igual que las pantallas. Dos cosas distintas del
-          // mismo color no se distinguen con un borde fino en una
-          // fila de 15 px, y encima las dos pueden caer de
-          // madrugada: alguien que se despierta y mira el teléfono
-          // dibujaba dos bloques blancos pegados.
+          // Estar despierto a las 3 de la mañana y estar despierto en
+          // la cama antes de levantarse son lo mismo: despierto en la
+          // cama. Tenerlos de dos colores obligaba a aprender dos
+          // códigos para una sola cosa.
           //
-          // Ahora se diferencian por tres cosas a la vez —color,
-          // altura y posición— y no por una sola. El despertar es
-          // ámbar, ocupa el 55 % del alto y queda centrado, así que
-          // se lee como una interrupción DENTRO de la barra de
-          // sueño; la pantalla es de altura plena y queda antes de
-          // acostarse, afuera del sueño.
+          // Fue blanco y eso era peor: igual que las pantallas, que
+          // también caen de madrugada. Quien se despierta y mira el
+          // teléfono dibujaba dos bloques blancos pegados. Contra las
+          // pantallas lo que lo distingue ahora es el color —verde
+          // contra blanco o violeta— y la posición: el despertar va
+          // adentro del sueño, la pantalla antes de acostarse.
+          //
+          // El contorno queda: marca que es un evento puntual y no la
+          // cola continua de latencia.
           var tw = tramo(t0, t0 + Math.max(6, Math.min(isNaN(dd)?10:dd, 240)), 245);
           if(tw.w > 0.15){
-            var hh = AL*0.55, yy = y + OF + (AL-hh)/2;
-            cuerpo += '<rect x="'+tw.x.toFixed(1)+'" y="'+yy.toFixed(1)+
-              '" width="'+tw.w.toFixed(1)+'" height="'+hh.toFixed(1)+
-              '" fill="'+P.desp+'" stroke="'+P.despBorde+'" stroke-width="'+f(0.5)+'" rx="'+f(0.8)+'"/>';
+            cuerpo += '<rect x="'+tw.x.toFixed(1)+'" y="'+(y+OF).toFixed(1)+
+              '" width="'+tw.w.toFixed(1)+'" height="'+AL.toFixed(1)+
+              '" fill="'+dmClaro(pleno, P.aclara)+'" stroke="'+dmOscuro(pleno, 12)+
+              '" stroke-width="'+f(0.45)+'" rx="'+f(0.8)+'"/>';
           }
         });
       }catch(_){}
@@ -412,10 +418,13 @@
     });
 
     // ── Rótulos ──────────────────────────────────────────────────
+    // Arriba y abajo. Con 60 noches en pantalla, el rótulo de arriba
+    // queda fuera de la vista apenas se scrollea y hay que volver a
+    // subir para saber qué hora es cada columna.
     var rot = '';
-    for(var k = 0; k <= HORAS; k += 3){
-      rot += '<text x="'+(X0 + k/HORAS*W).toFixed(1)+'" y="'+(-11*U).toFixed(1)+'" font-size="'+f(8)+'" fill="#94a3b8" '+
-             'text-anchor="middle">'+((12+k)%24)+'h</text>';
+    for(var k = 0; k <= HORAS; k += 2){
+      rot += '<text x="'+(X0 + k/HORAS*W).toFixed(1)+'" y="'+(-10*U).toFixed(1)+
+             '" font-size="'+f(7.5)+'" fill="#94a3b8" text-anchor="middle">'+((12+k)%24)+'h</text>';
     }
     N.forEach(function(e,i){
       var d = new Date(String(e.diary_date)+'T12:00:00');
@@ -444,12 +453,39 @@
       });
     }
 
-    var MT = 20*U, MB = 8*U;
+    var MT = 19*U, MB = 4*U;
     return '<svg viewBox="0 '+(-MT).toFixed(1)+' '+(X0+W+4)+' '+(alto+MT+MB).toFixed(1)+'" xmlns="http://www.w3.org/2000/svg" '+
            'style="display:block;width:100%;height:auto">'+
            '<defs>'+defs+'</defs>'+ fondo + rejilla + cuerpo +
            '<rect x="'+X0+'" y="0" width="'+W+'" height="'+alto+'" fill="none" '+
            'stroke="#cbd5e1" stroke-width="'+f(0.55)+'"/>'+ prom + rot + toque +'</svg>';
+  }
+
+  // ── La regla de horas que va DEBAJO, en HTML ────────────────────
+  //
+  // Adentro del SVG, los rótulos de abajo quedan al final del scroll:
+  // con 60 noches hay que recorrer el gráfico entero para llegar a
+  // ellos, que es justo cuando ya no hacen falta. Esta va afuera del
+  // área que scrollea, así que está siempre a la vista.
+  //
+  // `margenPx` es el ancho de la columna de fechas, el mismo que usa
+  // el dibujo; las marcas quedan alineadas con las columnas por
+  // construcción, no por ajuste a ojo.
+  function dmActoReglaHtml(noches, op){
+    op = op || {};
+    var H = dmActoHorasEje(noches);
+    var m = op.margenPx || 54;
+    var marcas = [];
+    for(var k = 0; k <= H; k += 2) marcas.push(((12+k)%24)+'h');
+    return '<div style="display:flex;padding-left:'+m+'px;padding-right:4px;'+
+      'font-size:9.5px;color:#94a3b8;line-height:1.2;user-select:none">'+
+      marcas.map(function(x, i){
+        // El primero se alinea a la izquierda y el último a la derecha;
+        // los del medio, centrados en su marca. Con todos centrados, el
+        // primero y el último se salen del recuadro.
+        var al = i === 0 ? 'flex-start' : (i === marcas.length-1 ? 'flex-end' : 'center');
+        return '<span style="flex:1;display:flex;justify-content:'+al+'">'+x+'</span>';
+      }).join('')+'</div>';
   }
 
   // Cuántas horas mide el eje para estas noches. La app lo necesita
@@ -490,6 +526,7 @@
 
   window.dmActogramaSVG       = dmActogramaSVG;
   window.dmActoHorasEje       = dmActoHorasEje;
+  window.dmActoReglaHtml      = dmActoReglaHtml;
   window.dmEstadisticaHoraria = dmEstadisticaHoraria;
   window.dmResumenHorarios    = dmResumenHorarios;
   window.dmActoClaro          = dmClaro;

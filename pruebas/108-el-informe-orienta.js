@@ -134,8 +134,8 @@ r.ok(/Líneas punteadas: hora promedio de acostarse/.test(app),
   r.ok(REFS.length >= 9, 'hay ' + REFS.length + ' referencias');
   // 'período menstrual', no 'noche con menstruación': es el término que
   // usa el profesional y el que figura en la historia clínica.
-  ['dormido (de noche y en siestas)', 'acostado/a sin dormir (latencia)', 'despierto/a en la cama',
-   'despertar en la noche (barra m\u00e1s baja)',
+  ['dormido (de noche y en siestas)', 'acostado/a sin dormir (latencia)', 'despierto/a en la cama (antes de levantarse)',
+   'despierto/a en la noche (latencia y despertares)',
    'pantallas antes de acostarse', 'ejercicio (ancho = duraci\u00f3n)', '\u00faltima cafe\u00edna',
    '\u00faltimo alcohol', 'noche que termina en ma\u00f1ana libre'
   ].forEach(function(t){

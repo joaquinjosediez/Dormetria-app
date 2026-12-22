@@ -229,17 +229,52 @@ assert.ok(/zUsar \? _ref\('#ffffff','Pantallas antes de acostarse','#334155'\)/.
           /_ref\('#7C3AED','Pantallas antes de acostarse'\)/.test(app),
   'la referencia de pantallas no cambia con la capa de luz');
 
-// ── Despertar y pantallas no pueden ser los dos blancos ─────────────
-// Las dos pueden caer de madrugada: alguien que se despierta y mira el
-// teléfono dibujaba dos bloques blancos pegados. Se diferencian por
-// tres cosas a la vez —color, altura y posición— y no por un borde de
-// medio píxel.
+// ── El despertar: ni blanco, ni un color propio ─────────────────────
+//
+// Fue blanco, y eso era lo peor: igual que las pantallas, que también
+// caen de madrugada. Quien se despierta y mira el teléfono dibujaba
+// dos bloques blancos pegados.
+//
+// Después fue ámbar, y eso tampoco: estar despierto a las 3 y estar
+// despierto antes de levantarse son LO MISMO, y dos colores para una
+// sola cosa obligan a aprender dos códigos. Ahora es el mismo verde
+// claro que el resto del tiempo despierto en la cama, y contra las
+// pantallas lo distinguen el color y la posición.
 const _mod = fs.readFileSync(path.join(C.RAIZ,'js','dormetria-actograma.js'),'utf8');
-assert.ok(/desp:'#F6C76A'/.test(_mod), 'el despertar volvió a ser blanco');
-assert.ok(/var hh = AL\*0\.55/.test(_mod),
-  'el despertar ocupa el alto completo: se confunde con la barra de pantallas');
-assert.ok(/_ref\('#F6C76A','Despertar en la noche','#B45309',7\)/.test(app),
-  'la referencia no nombra el despertar');
+assert.ok(!/desp:'#F6C76A'/.test(_mod), 'el despertar volvió a tener color propio');
+assert.ok(/fill="'\+dmClaro\(pleno, P\.aclara\)\+'"/.test(_mod),
+  'el despertar no usa el mismo verde claro que "en cama despierto"');
+// Y la referencia tiene UNA entrada para todo el tiempo despierto.
+assert.ok(/_ref\('#8fcfae','En cama despierto \(latencia y despertares\)'/.test(app),
+  'la referencia separa el despertar del resto del tiempo despierto');
+assert.ok(!/Despertar en la noche/.test(app),
+  'quedó una segunda entrada para el despertar, del mismo color que la otra');
+
+// ── Las horas, arriba Y abajo, cada 2 h ─────────────────────────────
+//
+// Con 60 noches en pantalla el rótulo de arriba queda fuera de la
+// vista apenas se scrollea. La regla de abajo NO va adentro del SVG:
+// ahí quedaría al final del gráfico, o sea después de recorrerlo
+// entero, que es justo cuando ya no hace falta. Va en HTML, fuera del
+// área que scrollea.
+const _conHoras = svg(noches, {anchoPx:324, filaPx:15});
+const _hs = (_conHoras.match(/>\d+h</g)||[]).length;
+assert.ok(_hs >= 12, 'faltan los rótulos de hora cada 2 h: hay ' + _hs);
+assert.equal(typeof win.dmActoReglaHtml, 'function', 'falta la regla de horas de abajo');
+const _regla = win.dmActoReglaHtml(noches, {margenPx:54});
+assert.ok(/padding-left:54px/.test(_regla),
+  'la regla de abajo no respeta el ancho de la columna de fechas: queda desalineada');
+assert.equal((_regla.match(/\d+h<\/span>/g)||[]).length, _hs,
+  'la regla de abajo tiene distinta cantidad de marcas que el gráfico');
+assert.ok(/dmActoReglaHtml\(N, \{margenPx:54\}\)/.test(app), 'la app no dibuja la regla de abajo');
+const _iScroll2 = app.indexOf('overflow-y:auto');
+assert.ok(app.indexOf('dmActoReglaHtml') > _iScroll2,
+  'la regla de horas quedó adentro del área que scrollea');
+// Y las barras corren POR ENCIMA de la rejilla: una línea que parte
+// una barra de sueño se lee como si ahí hubiera pasado algo.
+assert.ok(_conHoras.indexOf('stroke="#64748b"') < _conHoras.indexOf('rx="1.2"') ||
+          _conHoras.indexOf('stroke="#64748b"') < _conHoras.search(/rx="[\d.]+"/),
+  'la rejilla se dibuja encima de las barras y las corta');
 
 // ── "Promedio ±1 desvío" no decía promedio DE QUÉ ───────────────────
 assert.ok(/_refLinea\('#15803d','#7EE8A4','Promedio de acostarse'\)/.test(app) &&
