@@ -116,26 +116,51 @@
     var N = noches || [];
     if(!N.length) return '';
 
-    var pos = function(m){ return ((((m-720) % MIN) + MIN) % MIN) / MIN; };
-    var px  = function(m){ return X0 + pos(m)*W; };
+    // Minutos desde el mediodía. 0 = las 12:00 del día de la fila.
+    var off = function(m){ return (((m-720) % MIN) + MIN) % MIN; };
+
+    // ── EL EJE SE ESTIRA ─────────────────────────────────────────
+    //
+    // Con el eje fijo en 24 h la medianoche queda siempre al centro,
+    // pero el sueño que termina después del mediodía siguiente no
+    // entra: quien se levanta 14:00 —un trabajador nocturno, un
+    // adolescente el domingo— perdía dos horas del dibujo. Marcar el
+    // corte no alcanzaba; la barra seguía sin decir hasta dónde llega.
+    //
+    // Así que el eje crece hasta donde haga falta, como hacía el
+    // actograma anterior, con tope de 30 h. Se redondea a horas pares
+    // para que las marcas de 3 en 3 sigan cayendo en horas redondas.
+    var fin = function(e){
+      var c = _min(e.bedtime), d = _min(e.wake_time);
+      var p = _min(e.get_up_time);
+      var t = 0, cerrar = function(a,b,tope){
+        if(a == null || b == null) return;
+        var A = off(a), B = off(b);
+        if(B <= A) B += MIN;
+        if(tope && (B-A) > tope) return;
+        if(B > t) t = B;
+      };
+      cerrar(c, d, 20*60);
+      cerrar(d, p, 6*60);
+      var s = _min(e.nap_start), nd = parseInt(e.nap_minutes,10);
+      if(s != null && nd > 0) cerrar(s, s + Math.min(nd,300), 305);
+      return t;
+    };
+    var maxFin = 0;
+    N.forEach(function(e){ var t = fin(e); if(t > maxFin) maxFin = t; });
+    var EJE = Math.max(MIN, Math.min(30*60, Math.ceil(maxFin/120)*120));
+
+    var px = function(m){ return X0 + off(m)/EJE*W; };
     // `tope` es el largo máximo plausible del tramo, en minutos. Sin él,
     // una salida de la cama anotada 07:20 con despertar 07:25 —un error
     // de tipeo de un minuto en el diario— se lee como que dio la vuelta
     // al reloj y pinta 23 h 55 de "en cama despierto". Esa barra existía
     // en los datos de prueba y se veía como un día entero en la cama.
     var tramo = function(a,b,tope){
-      var A = pos(a)*MIN, B = pos(b)*MIN;
+      var A = off(a), B = off(b);
       if(B <= A) B += MIN;
       if(tope && (B-A) > tope) return { x:0, w:0 };
-      // El eje es fijo de mediodía a mediodía, así que la medianoche
-      // queda SIEMPRE exactamente al centro. El precio es que lo que
-      // pasa del mediodía siguiente no entra: quien se levanta 14:00 —un
-      // trabajador nocturno, un adolescente el domingo— perdía dos horas
-      // de sueño del dibujo sin que nada lo dijera.
-      //
-      // Se marca el corte. Un gráfico que esconde datos es peor que uno
-      // que se ve raro, porque el que se ve raro se pregunta.
-      return { x: X0 + A/MIN*W, w: (Math.min(B,MIN)-A)/MIN*W, cortado: B > MIN };
+      return { x: X0 + A/EJE*W, w: (Math.min(B,EJE)-A)/EJE*W, cortado: B > EJE };
     };
 
     var defs = '', fondo = '', cuerpo = '';
@@ -153,12 +178,15 @@
         var s = window.dmSol(e.diary_date, zona.lat, zona.lon, zona.tz);
         if(s){
           var id = (op.id||'ac') + 'g' + i, S = [[0, D(P.dia)]];
-          var add = function(p,c){ S.push([Math.max(0,Math.min(1,pos(p))), c]); };
+          // Las paradas se ubican sobre el eje REAL, que puede pasar de
+          // 24 h. Dividir por MIN daba el degradado corrido respecto de
+          // las barras en cuanto alguien dormía hasta las 14:00.
+          var add = function(m,c){ S.push([Math.max(0,Math.min(1,off(m)/EJE)), c]); };
           add(s.puesta, D(P.dia));
-          add((pos(s.puesta)+pos(s.civil1))/2*MIN+720, D(P.cre));
+          add((off(s.puesta)+off(s.civil1))/2 + 720, D(P.cre));
           add(s.civil1, D(P.noche));
           add(s.civil0, D(P.noche));
-          add((pos(s.civil0)+pos(s.salida))/2*MIN+720, D(P.cre));
+          add((off(s.civil0)+off(s.salida))/2 + 720, D(P.cre));
           add(s.salida, D(P.dia));
           S.push([1, D(P.dia)]);
           S.sort(function(a,b){ return a[0]-b[0]; });
@@ -175,10 +203,10 @@
     });
 
     // ── Rejilla ──────────────────────────────────────────────────
-    var rejilla = '';
-    for(var h = 0; h <= 24; h += 3){
-      var gx = X0 + h/24*W;
-      rejilla += '<line x1="'+gx+'" y1="0" x2="'+gx+'" y2="'+alto+
+    var rejilla = '', HORAS = EJE/60;
+    for(var h = 0; h <= HORAS; h += 3){
+      var gx = X0 + h/HORAS*W;
+      rejilla += '<line x1="'+gx.toFixed(1)+'" y1="0" x2="'+gx.toFixed(1)+'" y2="'+alto+
                  '" stroke="#8fa0bd" stroke-width="0.4" opacity="0.28"/>';
     }
 
@@ -293,7 +321,7 @@
       var partir = function(y,h,f,o){
         if(!(st.sd > 0 && st.sd < MIN/2)) return;
         var a = st.media - st.sd, b = st.media + st.sd;
-        if(pos(b)*MIN > pos(a)*MIN) seg(a, b, y, h, f, o);
+        if(off(b) > off(a)) seg(a, b, y, h, f, o);
         else { seg(a, 720+MIN-0.01, y, h, f, o); seg(720, b, y, h, f, o); }
       };
       partir(-7.5, 4, col, 0.45);            // regleta, fuera del gráfico
@@ -309,8 +337,8 @@
 
     // ── Rótulos ──────────────────────────────────────────────────
     var rot = '';
-    for(var k = 0; k <= 24; k += 3){
-      rot += '<text x="'+(X0 + k/24*W)+'" y="-11" font-size="7.6" fill="#94a3b8" '+
+    for(var k = 0; k <= HORAS; k += 3){
+      rot += '<text x="'+(X0 + k/HORAS*W).toFixed(1)+'" y="-11" font-size="7.6" fill="#94a3b8" '+
              'text-anchor="middle">'+((12+k)%24)+'h</text>';
     }
     N.forEach(function(e,i){
@@ -340,11 +368,35 @@
       });
     }
 
-    return '<svg viewBox="0 -20 '+(X0+W+12)+' '+(alto+28)+'" xmlns="http://www.w3.org/2000/svg" '+
+    return '<svg viewBox="0 -20 '+(X0+W+4)+' '+(alto+28)+'" xmlns="http://www.w3.org/2000/svg" '+
            'style="display:block;width:100%;height:auto">'+
            '<defs>'+defs+'</defs>'+ fondo + rejilla + cuerpo +
            '<rect x="'+X0+'" y="0" width="'+W+'" height="'+alto+'" fill="none" '+
            'stroke="#cbd5e1" stroke-width="0.5"/>'+ prom + rot + toque +'</svg>';
+  }
+
+  // Cuántas horas mide el eje para estas noches. La app lo necesita
+  // para no afirmar que la medianoche queda al centro cuando el eje se
+  // estiró: una frase que depende de los datos del paciente y no se
+  // recalcula es una afirmación que falla justo en los casos raros.
+  function dmActoHorasEje(noches){
+    var mx = 0;
+    (noches||[]).forEach(function(e){
+      var c = _min(e.bedtime), d = _min(e.wake_time), p = _min(e.get_up_time);
+      var o = function(m){ return (((m-720) % MIN) + MIN) % MIN; };
+      var cerrar = function(a,b,tope){
+        if(a == null || b == null) return;
+        var A = o(a), B = o(b);
+        if(B <= A) B += MIN;
+        if(tope && (B-A) > tope) return;
+        if(B > mx) mx = B;
+      };
+      cerrar(c, d, 20*60);
+      cerrar(d, p, 6*60);
+      var s = _min(e.nap_start), nd = parseInt(e.nap_minutes,10);
+      if(s != null && nd > 0) cerrar(s, s + Math.min(nd,300), 305);
+    });
+    return Math.max(MIN, Math.min(30*60, Math.ceil(mx/120)*120)) / 60;
   }
 
   // Texto de los promedios, para poner debajo del dibujo.
@@ -360,6 +412,7 @@
   }
 
   window.dmActogramaSVG       = dmActogramaSVG;
+  window.dmActoHorasEje       = dmActoHorasEje;
   window.dmEstadisticaHoraria = dmEstadisticaHoraria;
   window.dmResumenHorarios    = dmResumenHorarios;
   window.dmActoClaro          = dmClaro;

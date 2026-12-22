@@ -208,7 +208,20 @@ assert.ok(/fill="#FFFFFF"/i.test(conLuz),
 assert.ok(!/fill="#7C3AED"/i.test(conLuz),
   'con capa de luz las pantallas no deberían ir en violeta');
 // Y la referencia de la app tiene que seguir al dibujo, no al revés.
-assert.ok(/zUsar \? '<span><i style="background:#fff/.test(app),
+assert.ok(/zUsar \? _ref\('#ffffff','Pantallas','#334155'\) : _ref\('#7C3AED','Pantallas'\)/.test(app),
   'la referencia de pantallas no cambia con la capa de luz');
+// Y la referencia NO puede usar las clases del tema oscuro. Salió a
+// producción con .dm-refs —color crema— dentro de una tarjeta blanca:
+// la leyenda entera quedó blanco sobre blanco. Lo verifiqué
+// renderizando el SVG suelto, nunca dentro de la app.
+const _tarjeta = app.slice(app.indexOf('function dmActoPreview'),
+                           app.indexOf('window.dmActoPreview'));
+assert.ok(!/class="dm-refs"/.test(_tarjeta),
+  'la tarjeta del actograma usa .dm-refs, que es color crema para fondo oscuro');
+assert.ok(!/var\(--label-2\)|var\(--label-3\)/.test(_tarjeta),
+  'la tarjeta usa variables de color del tema oscuro sobre fondo blanco');
+// Y el dibujo tiene que poder scrollear sin llevarse la leyenda.
+assert.ok(/max-height:'\+\(idDestino==='dr-acto-nuevo'\?'66':'58'\)\+/.test(_tarjeta),
+  'el actograma perdió su caja de scroll: con 98 noches estira la columna entera');
 
 console.log('OK 111 — actograma: promedio circular, banda de ±1 SD, capa de luz opcional');

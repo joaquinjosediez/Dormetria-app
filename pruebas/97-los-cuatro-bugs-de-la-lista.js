@@ -59,12 +59,20 @@ r.ok(/Math\.min\(30, Math\.ceil\(maxEnd\/2\)\*2\)/.test(app), 'con tope de 30 h'
 // centro y la frase volvió, ahora siendo cierta. Lo que se controla es
 // que el eje sea fijo y que el corte del mediodía no sea silencioso:
 // quien se levanta 14:00 perdía dos horas de sueño del dibujo.
-r.ok(/pos = function\(m\)\{ return \(\(\(\(m-720\)/.test(app),
-     'el eje del actograma nuevo es fijo de mediodía a mediodía');
-r.ok(/cortado: B > MIN/.test(app),
-     'una barra que pasa del mediodía se marca como cortada');
-r.ok(/if\(t\.cortado && t\.w > 0\.15\)/.test(app),
-     'y el corte se dibuja, no se esconde');
+// mod328: el eje volvió a estirarse, como el de Chart.js. Con el eje
+// fijo en 24 h el sueño que termina después del mediodía no entraba, y
+// marcar el corte no alcanzaba: la barra seguía sin decir hasta dónde
+// llega. Lo que se custodia ahora es que crezca con los datos, que
+// tenga tope, y que la frase no prometa un centrado que ya no siempre
+// es cierto.
+r.ok(/Math\.max\(MIN, Math\.min\(30\*60, Math\.ceil\(maxFin\/120\)\*120\)\)/.test(app),
+     'el eje se estira con los datos, con tope de 30 h');
+r.ok(/function dmActoHorasEje/.test(app),
+     'y la app puede preguntar cuánto mide el eje');
+r.ok(/_horasEje === 24\)\s*\n?\s*\?/.test(app),
+     'la frase de la medianoche al centro solo sale si el eje mide 24 h');
+r.ok(/el eje se estir/.test(app),
+     '  y si se estiró, lo dice');
 r.ok(/el eje se estira para que no quede nada cortado/.test(app),
      'ahora explica por qué a veces la fila es más larga');
 

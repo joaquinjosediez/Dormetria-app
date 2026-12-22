@@ -6625,3 +6625,38 @@ body.dr-desktop #dr-abajo-slot .dm-card{ max-width:none; }
                    color:var(--label-3,#94a3b8); opacity:.45; }
 .dm-th-ord.dm-ord-asc::after{ content:'▲'; opacity:1; color:#2D6B55; font-size:8px; }
 .dm-th-ord.dm-ord-desc::after{ content:'▼'; opacity:1; color:#2D6B55; font-size:8px; }
+
+/* ══════════════════════════════════════════════════════════════════════
+   mod328 · Tres arreglos que vienen del mismo error: un estilo pensado
+   para la pantalla OSCURA reutilizado en una tarjeta CLARA, o al revés.
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* 1 · Los dos campos del despertar, del mismo alto y del mismo ancho.
+   En el celular el input[type=time] vacío se encogía a su contenido y
+   quedaba más angosto que el de minutos, con las dos cajas a distinta
+   altura. El grid ya era 1fr 1fr; lo que faltaba era desactivar el
+   dimensionado propio que iOS le da a los campos de hora. */
+.dm-despertar{ align-items:stretch; }
+.dm-despertar-campos{ align-items:end; }
+.dm-despertar-campo .dm-inp,
+.dm-despertar-campo input[type="time"],
+.dm-despertar-campo input[type="number"]{
+  width:100% !important; min-width:0 !important; box-sizing:border-box;
+  height:46px; line-height:normal;
+  -webkit-appearance:none; appearance:none;
+  text-align:left;
+}
+.dm-despertar-lbl{
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+
+/* 2 · "¿qué es esto?" ocupaba media columna.
+   El <span> contenedor es inline-level, así que el bloque desplegado
+   heredaba un ancho de línea y el texto salía en una columna angosta
+   pegada a la izquierda, con medio recuadro vacío al lado. */
+.dm-quees, .dm-quees-txt{ width:100%; box-sizing:border-box; }
+.dm-quees-txt{ display:none; }
+.dm-quees-txt.dm-abierto{ display:block; width:100%; }
+
+/* 3 · El actograma llega hasta el borde de su tarjeta. */
+#pat-acto-nuevo svg, #dr-acto-nuevo svg{ display:block; width:100%; height:auto; }

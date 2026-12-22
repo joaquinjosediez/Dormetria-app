@@ -32,7 +32,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer crossorigin="anonymous" onerror="window._chartFailed=true"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js" defer crossorigin="anonymous" onerror="console.warn('chartjs-adapter no cargó')"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3/dist/chartjs-plugin-annotation.min.js" defer crossorigin="anonymous"></script>
-<link rel="stylesheet" href="css/styles.css?v=stg327-2b39cf81">
+<link rel="stylesheet" href="css/styles.css?v=stg328-6d680026">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -1397,15 +1397,15 @@
 
 <!-- Modularización (paso 1): helpers de métricas de sueño en archivo aparte.
      Debe cargar ANTES del script principal para que sus funciones existan. -->
-<script src="js/dormetria-sleep-metrics.js?v=stg327-e49c20eb"></script>
-<script src="js/dormetria-motor-orientacion.js?v=stg327-b71206d1"></script>
-<script src="js/dormetria-summary-nuevo.js?v=stg327-e82cc1d4"></script>
-<script src="js/dormetria-render-resumen.js?v=stg327-6d21577d"></script>
-<script src="js/dormetria-tcci.js?v=stg327-a72b2624"></script>
-<script src="js/dormetria-tabla-orden.js?v=stg327-634bff20"></script>
-<script src="js/dormetria-motor-sugerencias.js?v=stg327-f660c354"></script>
-<script src="js/dormetria-ubicacion.js?v=stg327-4b60629c"></script>
-<script src="js/dormetria-actograma.js?v=stg327-404871a2"></script>
+<script src="js/dormetria-sleep-metrics.js?v=stg328-e49c20eb"></script>
+<script src="js/dormetria-motor-orientacion.js?v=stg328-b71206d1"></script>
+<script src="js/dormetria-summary-nuevo.js?v=stg328-e82cc1d4"></script>
+<script src="js/dormetria-render-resumen.js?v=stg328-6d21577d"></script>
+<script src="js/dormetria-tcci.js?v=stg328-a72b2624"></script>
+<script src="js/dormetria-tabla-orden.js?v=stg328-634bff20"></script>
+<script src="js/dormetria-motor-sugerencias.js?v=stg328-f660c354"></script>
+<script src="js/dormetria-ubicacion.js?v=stg328-4b60629c"></script>
+<script src="js/dormetria-actograma.js?v=stg328-18071606"></script>
 <script>
 
 // Detect file:// protocol - CDN scripts won't load, show helpful message
@@ -1424,7 +1424,7 @@ if(window.location.protocol === 'file:'){
 
 // v20260520-final
 const SU='https://sojvsbwpqdwjuvezdhby.supabase.co';
-const APP_VERSION='stg327';
+const APP_VERSION='stg328';
 
 // BANNER DE STAGING. Esta copia apunta al MISMO proyecto de Supabase
 // que produccion: lo que se guarde aca toca datos de pacientes reales.
@@ -8920,6 +8920,26 @@ function dmTogglearQueEs(id, ev){
 }
 window.dmQueEs = dmQueEs; window.dmTogglearQueEs = dmTogglearQueEs;
 
+// Cuánto espacio queda en la nota. El límite solo sirve si se ve antes
+// de chocarlo: un maxlength que corta sin avisar parece que la app se
+// comió lo que la persona escribió.
+function dmContarNota(el){
+  try{
+    var max = parseInt(el.getAttribute('maxlength'),10) || 280;
+    var queda = max - (el.value||'').length;
+    var c = document.getElementById('d-notes-cont');
+    if(!c) return;
+    c.textContent = queda > 0 ? (queda + ' caracteres') : 'Llegaste al límite';
+    c.style.color = queda <= 30 ? '#e8b4a0' : '';
+  }catch(_){}
+}
+window.dmContarNota = dmContarNota;
+
+// ── Cuando ya leyó todo, la tarjeta estorba ────────────────────────
+// Un recuadro que dice "todos leídos ✓" ocupa el mismo lugar que
+// cuando había algo para hacer, y no hay nada que hacer. Se guarda el
+// acceso en la lista de abajo, que ya existe.
+
 // ── SIESTAS, Y SU EFECTO SOBRE LA NOCHE SIGUIENTE ─────────────────────
 // La siesta no estaba en las métricas clínicas y en un insomnio es de lo
 // primero que se pregunta: gasta presión de sueño y es un objetivo directo
@@ -9576,6 +9596,7 @@ function switchScoreMes(ym){
   if(wrap) wrap.innerHTML = renderSleepScorePanel(filtradas);
   updatePillarBars(filtradas);
   updateClinicalMetrics(filtradas, all);
+  dmActoRedibujarPaciente(filtradas);
   try{ setTimeout(dmRedibujarGraficos, 80); }catch(_){}
 }
 
@@ -9609,7 +9630,27 @@ function switchScorePeriod(days){
   updatePillarBars(useEntries);
   // Update clinical metrics
   updateClinicalMetrics(useEntries, all);
+  // Y EL ACTOGRAMA. Faltaba: el score decía "7 noches" y abajo seguía
+  // el actograma con las 98, sin nada que avisara que miraban períodos
+  // distintos. El de Chart.js se redibujaba por otro camino; al
+  // reemplazarlo quedó quieto y nadie lo nota salvo comparando.
+  dmActoRedibujarPaciente(useEntries);
 }
+
+// Redibuja el actograma del paciente con el recorte que se esté viendo.
+// Una sola función porque lo llaman los botones de período y el
+// selector de mes, y antes cada uno hacía su parte distinta.
+function dmActoRedibujarPaciente(entries){
+  try{
+    var orden = (entries||[])
+      .filter(function(e){ return e.bedtime && e.wake_time; })
+      .sort(function(a,b){ return a.diary_date > b.diary_date ? 1 : -1; });
+    window._dmActoNochesPat = orden;
+    if(typeof dmActoPreview === 'function')
+      dmActoPreview(orden, 'pat-acto-nuevo', S.user);
+  }catch(e){ console.warn('[acto periodo]', (e&&e.message)||e); }
+}
+window.dmActoRedibujarPaciente = dmActoRedibujarPaciente;
 
 function setDayType(t,btn,manual){
   window._diaryDayType=t;
@@ -9858,7 +9899,7 @@ const PATIENT_EDU_TOPICS=[
   {id:'temperatura',icon:'\u2744\ufe0f',title:'El cuarto fresco, y lo que pasa abajo de la s\u00e1bana',body:`
     <p>De todas las recomendaciones de higiene del sue\u00f1o, la de la temperatura es la que suele venir con un n\u00famero: 18 grados, 19, 20. Ese n\u00famero es el que menos sirve, y vale explicar por qu\u00e9.</p>
     <p><strong>Lo que de verdad importa no es el aire del cuarto.</strong> Es el aire que queda atrapado entre tu piel y las s\u00e1banas \u2014 lo que en los estudios se llama <em>microclima de la cama</em>. Ah\u00ed la temperatura se mantiene entre 31 y 35 grados casi pase lo que pase afuera, porque el acolchado y el pijama hacen de aislante. Dos personas en cuartos a temperaturas muy distintas pueden tener exactamente el mismo microclima, y dos personas en el mismo cuarto pueden tener microclimas opuestos.</p>
-    <p>Por eso un solo n\u00famero para todos no puede estar bien. Dieciocho grados con un acolchado de pluma y pijama de polar es otra cosa que dieciocho grados con una s\u00e1bana fina. Y en enero en Buenos Aires, un n\u00famero que no se puede alcanzar sin aire acondicionado no es un consejo: es una frustraci\u00f3n.</p>
+    <p>Por eso un solo n\u00famero para todos no puede estar bien. Dieciocho grados con un acolchado de pluma y pijama de polar es otra cosa que dieciocho grados con una s\u00e1bana fina. Y en pleno verano, un n\u00famero que no se puede alcanzar sin aire acondicionado no es un consejo: es una frustraci\u00f3n.</p>
     <p><strong>Por qu\u00e9 el calor molesta tanto.</strong> Para dormirte, tu temperatura interna tiene que bajar alrededor de medio grado a un grado. El cuerpo lo consigue mandando sangre a las manos y los pies \u2014 por eso dan calor justo antes de dormirte, y por eso a algunas personas les cuesta con los pies fr\u00edos: si los vasos de las extremidades est\u00e1n cerrados, el calor no tiene por d\u00f3nde salir. Si el microclima de la cama est\u00e1 muy caliente, esa bajada no ocurre y el sue\u00f1o se fragmenta.</p>
     <p>El calor rompe el sue\u00f1o m\u00e1s que el fr\u00edo, y de una forma particular: aumenta los despertares y recorta el sue\u00f1o profundo y el REM. El fr\u00edo tambi\u00e9n molesta, pero contra el fr\u00edo uno se tapa dormido sin despertarse; contra el calor, no hay nada que hacer dormido.</p>
     <p><strong>Entonces, en la pr\u00e1ctica:</strong></p>
@@ -9961,7 +10002,7 @@ const PATIENT_EDU_TOPICS=[
     <p><strong>Ir al ba\u00f1o.</strong> Muchas veces no es la vejiga la que despierta: uno se despierta por otra cosa y, ya despierto, va al ba\u00f1o. La diferencia importa, porque tratar la vejiga no arregla lo otro.</p>
     <p><strong>Y lo que hac\u00e9s cuando te despert\u00e1s.</strong> Mirar la hora y calcular cu\u00e1nto falta activa, y la activaci\u00f3n es lo contrario del sue\u00f1o. Esto es lo \u00fanico de la lista que pod\u00e9s cambiar esta noche.</p>
     <div style="background:rgba(126,200,164,.12);border-left:3px solid #7EC8A4;border-radius:0 10px 10px 0;padding:12px 14px;margin-top:14px;font-size:13.5px;line-height:1.6">
-      <strong style="color:#7EC8A4">Lo que s\u00ed sirve si te desvel\u00e1s:</strong> si ven\u00eds dando vueltas m\u00e1s de un rato, levantate de la cama e and\u00e1 a otro lado con luz tenue hasta que vuelva el sue\u00f1o. Suena al rev\u00e9s y es lo que mejor funciona: lo que se est\u00e1 desarmando es la asociaci\u00f3n entre la cama y estar despierto.
+      <strong style="color:#7EC8A4">Lo que s\u00ed sirve si te desvel\u00e1s:</strong> si ven\u00eds dando vueltas m\u00e1s de un rato, levantate de la cama y and\u00e1 a otro lado con luz tenue hasta que vuelva el sue\u00f1o. Suena al rev\u00e9s y es lo que mejor funciona: lo que se est\u00e1 desarmando es la asociaci\u00f3n entre la cama y estar despierto.
     </div>
     <p style="font-size:12px;color:rgba(244,239,229,.6);margin-top:12px;line-height:1.5">El corte de 30 minutos de vigilia intrasue\u00f1o sale de Lichstein KL et al., <em>Quantitative criteria for insomnia</em>, Behav Res Ther 2003.</p>
   `}
@@ -11334,6 +11375,9 @@ async function loadPatientEducation(){
     if(!assigned || !assigned.length){ wrap.style.display='none'; return; }
     const unread = assigned.filter(a=>!a.read_at).length;
     const total = assigned.length;
+    // Si no queda nada sin leer, la tarjeta no tiene para qué estar:
+    // el material sigue accesible desde la lista de abajo.
+    if(!unread){ wrap.style.display='none'; wrap.innerHTML=''; S._patientEduAssigned = assigned; return; }
     wrap.style.display='block';
     wrap.innerHTML =
       '<div onclick="dmTodoSobreElSueno()" style="background:linear-gradient(135deg,rgba(200,169,110,0.15),rgba(126,200,164,0.08));border:1px solid rgba(200,169,110,0.35);border-radius:14px;padding:14px 16px;cursor:pointer">'+
@@ -11825,7 +11869,7 @@ const DM_PASOS = [
   // "noches a revisar" porque el dato malo ya entró— y, el día que se importe
   // del reloj, es la confirmación explícita que convierte un dato medido por
   // un dispositivo en un dato aportado por la persona.
-  { n:6, rot:'Revisá tu entrada',       titulos:[] }
+  { n:6, rot:'Último paso y terminás',  titulos:[] }
 ];
 
 // Deja marcadas las opciones donde "ninguno" es una respuesta legitima, no
@@ -12015,7 +12059,7 @@ function dmPintarRevision(){
     { p:3, r:'Ánimo al despertar',      v:sel('d-mood') },
     { p:5, r:'Nota para tu profesional', v:(V('d-notes')||'').slice(0,80) }
   ];
-  let h='<div class="dm-rev-tit">Revisá tu entrada</div>'+
+  let h='<div class="dm-rev-tit">Último paso y terminás</div>'+
         '<div class="dm-rev-sub">Tocá cualquier línea para corregirla antes de guardar.</div>';
   filas.forEach(function(f){
     if(f.r==='Nota para tu profesional' && !f.v) return;   // opcional de verdad
@@ -15345,14 +15389,11 @@ async function showDiaryTab_(tab){
 
         <div class="dm-sec">Actograma</div>
         <div class="dm-ayuda2">Cada fila es una noche, la medianoche al centro. Tocá una para ver el detalle y lo que escribiste.</div>
-        <div class="dm-acto-caja">
-          <!-- El actograma es el SVG de js/dormetria-actograma.js. El
-               lienzo de Chart.js queda fuera del DOM: su codigo sigue
-               abajo sin ejecutarse y se borra en la limpieza, que es
-               una cirugia de 400 lineas y no se mezcla con esta. -->
-          <div id="pat-acto-nuevo"></div>
-          <div id="pat-acto-ciudad"></div>
-        </div>
+        <!-- Sin .dm-acto-caja: esa clase trae fondo blanco y scroll, y
+             la tarjeta del actograma ya trae los dos. Anidadas, el
+             scroll de afuera se llevaba la referencia. -->
+        <div id="pat-acto-nuevo"></div>
+        <div id="pat-acto-ciudad"></div>
 
         <button class="dm-plegar" onclick="dmPlegar(this)" aria-expanded="true">
           <span>Tus números</span><span class="dm-plegar-f">▾</span></button>
@@ -15392,11 +15433,21 @@ async function showDiaryTab_(tab){
         try{ if(typeof dmSugerirCiudad==='function') setTimeout(function(){ dmSugerirCiudad('pat-acto-ciudad'); }, 60); }catch(_){}
 
         if(typeof Chart==='undefined'){
-          console.error('[GRAFICOS] Chart.js NO cargó');
+          // ESPERAR antes de acusar a la conexión. En el teléfono la
+          // CDN tarda, y el aviso salía en una pantalla donde todo
+          // terminaba cargando bien: un cartel de error falso enseña a
+          // ignorar los carteles de error. Tres intentos, 1,2 s.
+          window._dmEsperaChart = (window._dmEsperaChart||0) + 1;
+          if(window._dmEsperaChart <= 3){
+            setTimeout(function(){ try{ dmRedibujarGraficos(); }catch(_){} }, 1200);
+            return;
+          }
+          console.error('[GRAFICOS] Chart.js NO cargó después de 3 intentos');
           const wrap=document.getElementById('diary-pillar-bars');
-          if(wrap) wrap.innerHTML='<div style="padding:20px;text-align:center;color:rgba(255,255,255,.82);font-size:13px">⚠️ Algunos gráficos no se pudieron cargar. Verificá tu conexión a internet. Tu actograma sí se ve.</div>';
+          if(wrap) wrap.innerHTML='<div style="padding:16px;text-align:center;color:rgba(244,239,229,.82);font-size:12.5px;line-height:1.5">Algunos gráficos no se pudieron cargar. Tu actograma y tus números sí se ven.</div>';
           return;
         }
+        window._dmEsperaChart = 0;
         killChart('ds');killChart('dm');killChart('acto');killChart('dp');
         const weekendRows=sorted.map((e,i)=>{const d=new Date(e.diary_date+'T12:00:00');const isFreeDay=e.day_type==='free';const isWeekend=d.getDay()===0||d.getDay()===6;return(isFreeDay||isWeekend)?i:null;}).filter(i=>i!==null);
         // Noches con período menstrual (marcador en notes)
@@ -16341,7 +16392,7 @@ function showDiaryNew(editandoId){
   <div class="dm-paso" data-paso="2" style="display:none">
     <div class="dm-campo">
       <label class="dm-lbl">¿Te despertaste en el medio de la noche?</label>
-      <div class="dm-ayuda">Cortes después de haberte dormido, antes de levantarte.</div>
+      <div class="dm-ayuda">Cortes después de haberte dormido, antes de levantarte. <b>No mires el reloj</b>: la hora es aproximada y lo que importa es cuánto duró, no a qué hora fue.</div>
       <details class="dm-ej"><summary>¿Necesitás ayuda para completar esto?</summary><div class="dm-ej-cuerpo">Lo que importa es el <b>tiempo total despierto</b> después de haberte dormido por primera vez.<br><br>Por ejemplo: te dormiste 22:00, te despertaste una vez y tardaste 60 minutos en volver a dormirte, y después te despertaste 4:00 y ya no te dormiste más. Acá van <b>60 minutos</b> — lo de las 4:00 no cuenta como despertar del medio, ese es tu despertar final.<br><br>Si te despertaste y volviste a dormirte enseguida, no hace falta anotarlo.</div></details>
       <div class="dm-ops">
         <button id="awk-no-btn" class="dm-op" onclick="setNoAwakenings()">No me desperté</button>
@@ -16512,8 +16563,9 @@ function showDiaryNew(editandoId){
   <div class="dm-paso" data-paso="5" style="display:none">
     <div class="dm-campo">
       <label class="dm-lbl">¿Querés agregar algo?</label>
-      <div class="dm-ayuda">Lo que escribas acá lo ve tu profesional junto a esa noche. Un síntoma, una preocupación, algo que pasó.</div>
-      <textarea class="dm-inp" id="d-notes" rows="5" placeholder="Anoche me desperté transpirada dos veces…"></textarea>
+      <div class="dm-ayuda">Lo que escribas acá lo ve tu profesional junto a esa noche. Un síntoma, una preocupación, algo que pasó. <b>En pocas líneas</b>: se lee al lado de cada noche, y un texto largo ahí no se lee.</div>
+      <textarea class="dm-inp" id="d-notes" rows="4" maxlength="280" oninput="dmContarNota(this)" placeholder="Anoche me desperté transpirada dos veces…"></textarea>
+      <div id="d-notes-cont" class="dm-ayuda" style="text-align:right;margin-top:-4px">280 caracteres</div>
     </div>
   </div>
 
@@ -17593,6 +17645,23 @@ function dmActoPreview(noches, idDestino, persona){
     });
     var pie = (typeof dmResumenHorarios === 'function') ? dmResumenHorarios(N) : '';
 
+    // Una referencia es un cuadradito y un texto. Escrita nueve veces
+    // a mano, nueve veces se puede escribir un color distinto del que
+    // se dibujó.
+    var _ref = function(color, txt, borde){
+      return '<span style="display:inline-flex;align-items:center;gap:5px">'+
+             '<i style="display:inline-block;width:11px;height:11px;border-radius:3px;'+
+             'flex-shrink:0;background:'+color+(borde?';border:1px solid '+borde:'')+'"></i>'+
+             txt+'</span>';
+    };
+    // El eje solo centra la medianoche cuando mide 24 h. Si alguna
+    // noche se estiró, decirlo igual seria mentir sobre el dibujo.
+    var _horasEje = (typeof dmActoHorasEje === 'function') ? dmActoHorasEje(N) : 24;
+    var _ejeTxt = (_horasEje === 24)
+      ? 'Cada fila arranca al mediod\u00eda de ese d\u00eda y termina al mediod\u00eda del siguiente, con la medianoche al centro.'
+      : 'Cada fila arranca al mediod\u00eda de ese d\u00eda y llega hasta las '+
+        ((12+_horasEje)%24)+':00 del siguiente \u2014 el eje se estir\u00f3 para que no quede ninguna noche cortada.';
+
     var boton = hayZona
       ? '<button onclick="dmActoLuzToggle()" style="border:1px solid rgba(0,0,0,.16);'+
         'background:'+(luz?'#1a4a3a':'#fff')+';color:'+(luz?'#fff':'#444')+';border-radius:20px;'+
@@ -17609,25 +17678,50 @@ function dmActoPreview(noches, idDestino, persona){
           boton+
           '</div>'
         : '')+
-      '<div style="padding:10px 8px 6px">'+svg+'</div>'+
-      (pie ? '<div style="padding:0 11px 9px;font-size:11px;line-height:1.5;color:var(--label-2)">'+escHtml(pie)+'</div>' : '')+
-      '<div class="dm-refs" style="padding:0 11px 11px">'+
-        '<span><i style="background:#2E8B63"></i>Dormido (y siesta)</span>'+
-        '<span><i style="background:#8fcfae"></i>En cama despierto</span>'+
-        '<span><i style="background:#D4568A"></i>Per\u00edodo menstrual</span>'+
+      // ── Solo el DIBUJO scrollea ──────────────────────────────────
+      //
+      // El actograma anterior vivía dentro de una caja con max-height y
+      // overflow (.dm-acto-caja en el paciente, #dr-acto-scroll en el
+      // panel). Al reemplazarlo me llevé la caja puesta: con 98 noches
+      // la tarjeta pasó a medir 1.500 px, la columna derecha del panel
+      // se estiró entera y la grilla se vio distinta. No era la grilla,
+      // era el alto.
+      //
+      // Va en el dibujo y no en toda la tarjeta para que la referencia
+      // y el promedio no se vayan con el scroll: una leyenda que hay
+      // que ir a buscar no es una leyenda.
+      '<div style="padding:10px 8px 6px;max-height:'+(idDestino==='dr-acto-nuevo'?'66':'58')+
+        'vh;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;'+
+        'overscroll-behavior-x:none;touch-action:pan-y">'+svg+'</div>'+
+      // ── Colores EXPLÍCITOS y oscuros, no las clases del tema ─────
+      //
+      // Esta tarjeta tiene fondo blanco y vive dentro de una app de
+      // fondo verde oscuro. La clase .dm-refs y las variables
+      // --label-2 / --label-3 son color crema, pensadas para ese fondo
+      // oscuro: acá quedaron blanco sobre blanco y la referencia entera
+      // era invisible. Salió así a producción porque lo verifiqué
+      // renderizando el SVG suelto sobre fondo claro, nunca dentro de
+      // la app. Un color heredado de un tema es exactamente lo que no
+      // se puede dar por sentado al mover algo de contexto.
+      (pie ? '<div style="padding:0 11px 9px;font-size:11px;line-height:1.5;color:#4b5563">'+escHtml(pie)+'</div>' : '')+
+      '<div style="display:flex;gap:12px;flex-wrap:wrap;padding:0 11px 11px;'+
+        'font-size:11.5px;line-height:1.5;color:#3f3f46">'+
+        _ref('#2E8B63','Dormido (y siesta)')+
+        _ref('#8fcfae','En cama despierto')+
+        _ref('#D4568A','Per\u00edodo menstrual')+
         // El color de las pantallas cambia con la capa de luz: blanco
         // sobre la noche pintada, violeta sobre el fondo claro. Si la
         // referencia no lo sigue, dice un color que no está en el dibujo.
-        (zUsar ? '<span><i style="background:#fff;border:1px solid #334155"></i>Pantallas</span>'
-               : '<span><i style="background:#7C3AED"></i>Pantallas</span>')+
-        '<span><i style="background:#E07A3F"></i>Ejercicio</span>'+
-        (zUsar ? '<span><i style="background:#C8E4F8"></i>Luz de d\u00eda</span>'+
-                 '<span><i style="background:#F2C777"></i>Amanecer / atardecer</span>'+
-                 '<span><i style="background:#141F38"></i>Noche</span>' : '')+
-        '<span><i style="background:rgba(21,128,61,.3)"></i>Promedio \u00b11 desv\u00edo</span>'+
+        (zUsar ? _ref('#ffffff','Pantallas','#334155') : _ref('#7C3AED','Pantallas'))+
+        _ref('#E07A3F','Ejercicio')+
+        (zUsar ? _ref('#C8E4F8','Luz de d\u00eda')+
+                 _ref('#F2C777','Amanecer / atardecer')+
+                 _ref('#141F38','Noche') : '')+
+        _ref('rgba(21,128,61,.3)','Promedio \u00b11 desv\u00edo')+
       '</div>'+
-      '<div style="padding:0 11px 11px;font-size:10.5px;line-height:1.5;color:var(--label-3)">'+
-        'Cada fila es una noche, la medianoche al centro. Toc\u00e1 una para ver el detalle. '+
+      '<div style="padding:0 11px 11px;font-size:10.5px;line-height:1.5;color:#6b7280">'+
+        _ejeTxt+
+        ' Toc\u00e1 una fila para ver el detalle de esa noche. '+
         'El fondo m\u00e1s oscuro marca los d\u00edas libres: no significa menos luz, es solo para distinguirlos.'+
         (hayZona && !luz ? ' La capa de luz est\u00e1 apagada \u2014 as\u00ed es como sale impreso.' : '')+
       '</div>'+
@@ -31022,7 +31116,7 @@ function dmRenderVarsPersonales(){
     return '<div class="dm-diary-block">'+
       '<div class="sec-title" style="margin-top:0">Tus propias variables</div>'+
       '<div style="font-size:12.5px;color:rgba(244,239,229,.82);line-height:1.55;margin-bottom:10px">'+
-        'Podés seguir hasta '+DM_MAX_VARS+' cosas que solo importan en tu caso —si tomaste la medicación, si dormiste con tu hijo, si tuviste guardia— '+
+        'Podés seguir hasta '+DM_MAX_VARS+' cosas que cambian de una noche a otra y que solo importan en tu caso —si te despertó tu hijo, si tuviste guardia, si dormiste con tu pareja— '+
         'y la app te va a mostrar si se asocian a mejor o peor sueño.</div>'+
       '<button type="button" onclick="dmAbrirVarsPersonales()" style="width:100%;background:rgba(255,255,255,0.06);border:1.5px dashed rgba(126,200,164,0.45);border-radius:10px;padding:11px;color:#F4EFE5;font-size:13.5px;cursor:pointer;font-family:var(--font)">+ Crear mis variables</button>'+
     '</div>';
@@ -33540,7 +33634,13 @@ function dmReplayTour(tourId){
 <div id="screen-edu" class="screen" style="background:#1a2e23;flex-direction:column;min-height:0">
   <div class="topbar" style="background:#1a2e23;border-bottom:1px solid rgba(255,255,255,0.06)">
     <button class="topbar-btn" onclick="closeEduLibrary()" style="font-size:13px;color:#7ec8a4">← Volver</button>
-    <div style="text-align:center;flex:1"><div id="edu-screen-title" style="font-size:17px;font-weight:700;color:#fff">Material educativo</div></div>
+    <!-- Una sola línea con puntos suspensivos. Los títulos largos
+         ("El cuarto fresco, y lo que pasa abajo de la sábana") se
+         envolvían en tres renglones, desbordaban la barra y se
+         superponían con el texto del artículo. El título completo ya
+         está centrado adentro del artículo, así que acá no se pierde
+         nada. -->
+    <div style="text-align:center;flex:1;min-width:0"><div id="edu-screen-title" style="font-size:17px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Material educativo</div></div>
     <div style="width:60px"></div>
   </div>
   <div id="edu-screen-body" style="background:#1a2e23;flex:1;overflow-y:auto;padding:18px 16px 100px"></div>
