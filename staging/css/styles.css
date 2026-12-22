@@ -6660,3 +6660,31 @@ body.dr-desktop #dr-abajo-slot .dm-card{ max-width:none; }
 
 /* 3 · El actograma llega hasta el borde de su tarjeta. */
 #pat-acto-nuevo svg, #dr-acto-nuevo svg{ display:block; width:100%; height:auto; }
+
+/* ══════════════════════════════════════════════════════════════════════
+   mod329 · El ancho de la pestaña Diario no puede depender de que haya
+   un <canvas> adentro.
+
+   #drp-content es una grilla de dos columnas y había una sola regla que
+   le daba ancho completo a los bloques grandes:
+
+       body.dr-desktop #drp-content > div:has(canvas){ grid-column:1/-1 }
+
+   #dr-diary-modo entraba por ahí porque adentro vivía el lienzo del
+   actograma de Chart.js. Al reemplazarlo por un SVG, el selector dejó
+   de matchear: el bloque entero pasó a ocupar UNA columna y el par
+   Generalista/Especialista se fue a la otra. Se vio como un problema de
+   anchos de columna y era un selector que dependía de un detalle de
+   implementación de otro subsistema.
+
+   Ahora el ancho completo se declara por nombre. :has(canvas) se deja
+   para los bloques que no tienen uno.
+   ══════════════════════════════════════════════════════════════════════ */
+@media (min-width:900px){
+  body.dr-desktop #drp-content > #dr-diary-modo,
+  body.dr-desktop #drp-content > .dm-modo-wrap,
+  body.dr-desktop #drp-content > div:has(> .dm-diary-top),
+  body.dr-desktop #drp-content > div:has(> #dr-resumen-modo){
+    grid-column:1 / -1;
+  }
+}

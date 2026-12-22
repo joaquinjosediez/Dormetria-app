@@ -32,7 +32,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer crossorigin="anonymous" onerror="window._chartFailed=true"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js" defer crossorigin="anonymous" onerror="console.warn('chartjs-adapter no cargó')"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3/dist/chartjs-plugin-annotation.min.js" defer crossorigin="anonymous"></script>
-<link rel="stylesheet" href="css/styles.css?v=mod328-6d680026">
+<link rel="stylesheet" href="css/styles.css?v=mod329-3dea11bc">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -1397,15 +1397,15 @@
 
 <!-- Modularización (paso 1): helpers de métricas de sueño en archivo aparte.
      Debe cargar ANTES del script principal para que sus funciones existan. -->
-<script src="js/dormetria-sleep-metrics.js?v=mod328-e49c20eb"></script>
-<script src="js/dormetria-motor-orientacion.js?v=mod328-b71206d1"></script>
-<script src="js/dormetria-summary-nuevo.js?v=mod328-e82cc1d4"></script>
-<script src="js/dormetria-render-resumen.js?v=mod328-6d21577d"></script>
-<script src="js/dormetria-tcci.js?v=mod328-a72b2624"></script>
-<script src="js/dormetria-tabla-orden.js?v=mod328-634bff20"></script>
-<script src="js/dormetria-motor-sugerencias.js?v=mod328-f660c354"></script>
-<script src="js/dormetria-ubicacion.js?v=mod328-4b60629c"></script>
-<script src="js/dormetria-actograma.js?v=mod328-18071606"></script>
+<script src="js/dormetria-sleep-metrics.js?v=mod329-e49c20eb"></script>
+<script src="js/dormetria-motor-orientacion.js?v=mod329-b71206d1"></script>
+<script src="js/dormetria-summary-nuevo.js?v=mod329-e82cc1d4"></script>
+<script src="js/dormetria-render-resumen.js?v=mod329-6d21577d"></script>
+<script src="js/dormetria-tcci.js?v=mod329-a72b2624"></script>
+<script src="js/dormetria-tabla-orden.js?v=mod329-634bff20"></script>
+<script src="js/dormetria-motor-sugerencias.js?v=mod329-f660c354"></script>
+<script src="js/dormetria-ubicacion.js?v=mod329-4b60629c"></script>
+<script src="js/dormetria-actograma.js?v=mod329-6a15ee9a"></script>
 <script>
 
 // Detect file:// protocol - CDN scripts won't load, show helpful message
@@ -1424,7 +1424,7 @@ if(window.location.protocol === 'file:'){
 
 // v20260520-final
 const SU='https://sojvsbwpqdwjuvezdhby.supabase.co';
-const APP_VERSION='mod328';
+const APP_VERSION='mod329';
 
 // ─── PWA: registro del service worker e instalación ───
 // ─── PUSH TERCIARIZADO (OneSignal) ────────────────────────────────────────
@@ -6867,6 +6867,29 @@ function copyAIResult(){
 
 // Mismo selector de mes que en la vista del paciente, sobre las noches de la
 // persona que el profesional esta mirando.
+// ── "30 d" eran 30 DÍAS DEL CALENDARIO, no 30 noches ────────────
+//
+// Una paciente cuyo último registro es del 05-11, mirada el 21-12:
+// la ventana de "los últimos 30 días" está vacía, así que el filtro no
+// devolvía nada, caía al historial completo, y había que poner un
+// cartel amarillo explicando que lo que se veía no era lo que decía el
+// botón. El cartel estaba bien escrito y el problema era otro.
+//
+// Clínicamente lo que se quiere mirar son las últimas N noches QUE
+// REGISTRÓ. Que haya dejado de registrar un mes es un dato aparte —y
+// la fecha del rango ya lo dice— pero no tiene por qué vaciar la
+// pantalla.
+//
+// Devuelve las últimas `n` noches por fecha, en orden cronológico.
+function dmUltimasNoches(entries, n){
+  var lista = (entries||[]).slice().sort(function(a,b){
+    return String(a.diary_date||'') > String(b.diary_date||'') ? 1 : -1;
+  });
+  if(!n || n <= 0 || lista.length <= n) return lista;
+  return lista.slice(-n);
+}
+window.dmUltimasNoches = dmUltimasNoches;
+
 function dmDrPerActivo(tipo, valor){
   const p=window._drPeriodo||{tipo:'dias',valor:0};   // 0 = todo el historial
   return p.tipo===tipo && String(p.valor)===String(valor);
@@ -6911,7 +6934,7 @@ function switchDrScorePeriod(days){
   window._drPeriodo = { tipo:'dias', valor:days };
   if(typeof showDrPTab_==='function'){ showDrPTab_('diary'); return; }
   const all=window._drGraficosSubj||[];
-  let filtered=days===0?all:all.filter(e=>{const c=new Date();c.setDate(c.getDate()-days);return new Date(e.diary_date)>=c;});
+  const filtered=dmUltimasNoches(all, days);
   ['7','30','all'].forEach(p=>{
     const btn=document.getElementById('dr-score-'+p);if(!btn)return;
     const active=(p==='all'&&days===0)||(p===String(days));
@@ -9252,9 +9275,25 @@ function renderClinicalMetricsHtml(entries, audience, ageYears){
     ? { rot:'rgba(244,239,229,.78)', sub:'rgba(244,239,229,.55)', val:'#F4EFE5', linea:'rgba(126,200,164,.14)' }
     : { rot:'#3f4b45',               sub:'#5c6b63',               val:'#10231c', linea:'#e6ece9' };
 
-  const row=(label,val,color,sub)=>'<div style="display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:9px 0;border-bottom:1px solid '+C.linea+'">'+
-    '<span style="font-size:13.5px;color:'+C.rot+'">'+label+(sub?'<br><span style="font-size:11px;color:'+C.sub+'">'+sub+'</span>':'')+'</span>'+
-    '<span style="font-size:14px;font-weight:600;color:'+(color?_col(color):C.val)+';text-align:right;white-space:nowrap">'+val+'</span></div>';
+  // ── La explicación va en su PROPIA línea, a todo el ancho ──────
+  //
+  // El "¿qué es esto?" de deuda de sueño y jet lag social se pasaba
+  // como `sub`, o sea adentro del <span> del rótulo. Ese span es un
+  // ítem flex de una fila con el valor a la derecha, así que mide lo
+  // que mide el rótulo: el texto desplegado salía en una columna
+  // angosta pegada a la izquierda, con medio recuadro vacío al lado.
+  // No se arregla con width:100% en el desplegable, porque el 100% es
+  // del rótulo y no de la fila.
+  //
+  // Se separa: lo que es aclaración corta del rótulo sigue en `sub`;
+  // lo que es un bloque desplegable va como `ancho` y se mete como
+  // TERCER ítem de la fila, con flex-basis 100% para que caiga abajo y
+  // ocupe todo.
+  const row=(label,val,color,sub,ancho)=>'<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px;padding:9px 0;border-bottom:1px solid '+C.linea+'">'+
+    '<span style="font-size:13.5px;color:'+C.rot+';min-width:0">'+label+(sub?'<br><span style="font-size:11px;color:'+C.sub+'">'+sub+'</span>':'')+'</span>'+
+    '<span style="font-size:14px;font-weight:600;color:'+(color?_col(color):C.val)+';text-align:right;white-space:nowrap">'+val+'</span>'+
+    (ancho?'<div style="flex:0 0 100%;width:100%;min-width:0">'+ancho+'</div>':'')+
+    '</div>';
 
   // Color del SD midpoint según los mismos cortes del score
   const sdMidColor = reg.sd_midpoint_min==null?'var(--label-2)':
@@ -9351,6 +9390,7 @@ function renderClinicalMetricsHtml(entries, audience, ageYears){
     html += row('Eficiencia de sueño',
       m.sleepEfficiency+'%',
       m.sleepEfficiency>=85?'#15803d': m.sleepEfficiency>=75?'#d97706':'#dc2626',
+      null,
       dmQueEs('Del tiempo que pasás en la cama, cuánto dormís de verdad. Por encima de 85% está bien. Por debajo de 75% suele haber margen para achicar el tiempo en cama, que es de lo que más rinde en el insomnio.'));
   }
 
@@ -9387,7 +9427,7 @@ function renderClinicalMetricsHtml(entries, audience, ageYears){
   html += (_bebe || _sinRutina ? '' :
     row('Promedio días laborables', m.fmtDur(m.avgWd), null, m.nWd+' noches')+
     row('Promedio días no laborables', m.fmtDur(m.avgWe), null, m.nWe+' noches')+
-    row('Deuda de sueño', debtStr, debtColor,
+    row('Deuda de sueño', debtStr, debtColor, null,
         dmQueEs('Cuánto MÁS dormís los días libres que los días de trabajo. Si la diferencia es grande, entre semana estás durmiendo de menos y lo recuperás el fin de semana.'))+
     // El parentesis cerraba aca arriba, asi que estas dos filas se colaban
     // en la vista de un bebe, donde "dia laboral" y el corte de 7 horas no
@@ -9404,8 +9444,8 @@ function renderClinicalMetricsHtml(entries, audience, ageYears){
     // "Jet lag social" en tres renglones. El detalle va al pie, que es ancho.
     row('Jet lag social', sjlStr, sjlColor,
         (!_sjlMuestra && m.socialJetLag!=null
-          ? ('Hacen falta al menos 4 noches de rutina y 3 libres; hay '+m.nWd+' y '+m.nWe+'. ')
-          : '')+
+          ? ('Hacen falta al menos 4 noches de rutina y 3 libres; hay '+m.nWd+' y '+m.nWe+'.')
+          : null),
         dmQueEs('Cuánto se corre tu horario los días libres respecto de los de trabajo. Es distinto de la deuda de sueño: ahí importa CUÁNTO dormís, acá importa A QUÉ HORA. Podés dormir las mismas horas y aun así tener el horario corrido.'))+
     row('Noches con menos de 7 horas', m.under7Pct+'%', insufColor))+
     // Cierra la columna de la noche y abre la del día. Las siestas van
@@ -9593,13 +9633,9 @@ function switchScoreMes(ym){
 
 function switchScorePeriod(days){
   const all = window._graficosSubjEntries||[];
-  let filtered;
-  if(days===0){
-    filtered = all;
-  } else {
-    const cutoff = new Date(); cutoff.setDate(cutoff.getDate()-days);
-    filtered = all.filter(e=>new Date(e.diary_date)>=cutoff);
-  }
+  // Las últimas N NOCHES REGISTRADAS, no los últimos N días del
+  // calendario. Ver dmUltimasNoches.
+  const filtered = dmUltimasNoches(all, days);
   const useEntries = filtered.length>=3 ? filtered : all;
   // Update button styles
   ['7','30','all'].forEach(p=>{
@@ -15365,9 +15401,12 @@ async function showDiaryTab_(tab){
       cont.innerHTML =
         ''+
         '<div class="dm-periodos">'+
-          '<button id="score-period-7"  onclick="switchScorePeriod(7)"  class="dm-per'+(entries7.length>=3?'':' dm-per-off')+'">7 d</button>'+
-          '<button id="score-period-30" onclick="switchScorePeriod(30)" class="dm-per">30 d</button>'+
-          '<button id="score-period-all" onclick="switchScorePeriod(0)" class="dm-per dm-per-on">Todo</button>'+
+          // Noches registradas, no días del calendario: alguien que no
+          // cargó en tres semanas apretaba "7 d" y no pasaba nada.
+          '<span style="font-size:12px;color:rgba(244,239,229,.72);align-self:center;margin-right:2px">Últimas noches:</span>'+
+          '<button id="score-period-7"  onclick="switchScorePeriod(7)"  class="dm-per'+(subjEntries.length>=3?'':' dm-per-off')+'">7</button>'+
+          '<button id="score-period-30" onclick="switchScorePeriod(30)" class="dm-per">30</button>'+
+          '<button id="score-period-all" onclick="switchScorePeriod(0)" class="dm-per dm-per-on">Todas</button>'+
           dmSelectorMesHtml(null, scoreEntries)+
         '</div>'+
         '<div id="score-panel-wrap">'+renderSleepScorePanel(scoreEntries,(function(){try{const _d=S.user&&S.user.dob?new Date(S.user.dob):null;return _d?Math.floor((Date.now()-_d)/31557600000):null;}catch(_){return null;}})())+'</div>'
@@ -17586,6 +17625,22 @@ function dmActoFilaDr(i, ev){
     if(n && typeof dmVerNotaNoche === 'function') dmVerNotaNoche(n, ev);
   }catch(e){ console.warn('[acto fila dr]', (e&&e.message)||e); }
 }
+// Si cambia el ancho —girar el teléfono, agrandar la ventana— hay que
+// volver a dibujar: el alto de cada fila se calculó contra el ancho que
+// había, y con otro ancho las filas se achican o se agrandan solas.
+(function(){
+  var _t = null;
+  try{
+    window.addEventListener('resize', function(){
+      clearTimeout(_t);
+      _t = setTimeout(function(){
+        try{ if(window._dmActoNochesPat) dmActoPreview(window._dmActoNochesPat, 'pat-acto-nuevo', S.user); }catch(_){}
+        try{ if(window._dmActoNochesDr)  dmActoPreview(window._dmActoNochesDr,  'dr-acto-nuevo',  S.viewData); }catch(_){}
+      }, 250);
+    });
+  }catch(_){}
+})();
+
 window.dmActoFilaPat = dmActoFilaPat;
 window.dmActoFilaDr  = dmActoFilaDr;
 
@@ -17629,9 +17684,16 @@ function dmActoPreview(noches, idDestino, persona){
     var luz = dmActoLuzOn();
     var zUsar = (luz && zona) ? zona : null;
 
+    // El ancho REAL del contenedor, en píxeles. Sin esto el módulo no
+    // puede saber a qué tamaño se va a dibujar cada fila: el SVG escala
+    // uniforme y en un teléfono las filas quedaban de 7 px.
+    var _ancho = 0;
+    try{ _ancho = el.clientWidth || (el.parentElement && el.parentElement.clientWidth) || 0; }catch(_){}
     var svg = dmActogramaSVG(N, {
       zona: zUsar,
       id: idDestino.slice(0,3),
+      anchoPx: _ancho > 40 ? (_ancho - 18) : 0,   // menos el padding de la tarjeta
+      filaPx: 15,
       onFila: (idDestino === 'dr-acto-nuevo') ? 'dmActoFilaDr' : 'dmActoFilaPat'
     });
     var pie = (typeof dmResumenHorarios === 'function') ? dmResumenHorarios(N) : '';
@@ -22436,21 +22498,17 @@ async function showDrPTab_(tab){
         // completo, no a 30 dias: es mas util ver todo que ver otro recorte.
         if(_m.length>=3) subj=_m; else window._drPeriodo={tipo:'dias',valor:0};
       } else if(_per.tipo==='dias' && _per.valor>0){
-        const _c=new Date(); _c.setDate(_c.getDate()-_per.valor);
-        const _d = subjTodas.filter(e=>new Date(e.diary_date)>=_c);
+        // Las últimas N NOCHES REGISTRADAS. Antes era una ventana de
+        // calendario y en un paciente que dejó de registrar quedaba
+        // vacía: el botón decía "30 d", la pantalla mostraba el
+        // historial entero, y hacía falta un cartel amarillo para
+        // explicar la diferencia. Con las últimas N noches el botón
+        // dice la verdad siempre, y el rango de fechas que ya muestra
+        // el score es el que avisa si esas noches son viejas.
+        const _d = dmUltimasNoches(subjTodas, _per.valor);
         if(_d.length>=3) subj=_d;
-        // Si la ventana elegida no llega a 3 noches se vuelve al historial
-        // completo. Eso estaba bien, pero se hacía EN SILENCIO: el botón
-        // seguía marcando "7 d" y el score se calculaba sobre 23 noches de
-        // hace un mes. Un paciente que dejó de registrar hace tres semanas se
-        // veía igual que uno al día. Ahora se dice.
-        else window._drPeriodoIgnorado = {
-          pedidas: _per.valor,
-          hay: _d.length,
-          ultima: (subjTodas.length ? subjTodas[subjTodas.length-1].diary_date : null)
-        };
       }
-      if(!(_per.tipo==='dias' && _per.valor>0) || subj!==subjTodas) window._drPeriodoIgnorado = null;
+      window._drPeriodoIgnorado = null;
       const cutoff30dr=new Date();cutoff30dr.setDate(cutoff30dr.getDate()-30);
       const cutoff7dr=new Date();cutoff7dr.setDate(cutoff7dr.getDate()-7);
       const subj30=subj.filter(e=>new Date(e.diary_date)>=cutoff30dr);
@@ -22498,12 +22556,16 @@ async function showDrPTab_(tab){
         <div class="dm-diary-left">
         <div class="dm-card dm-light dm-diary-score">
           <div style="display:flex;gap:8px;margin-bottom:4px;align-items:center;position:sticky;top:0;z-index:30;background:#0f2b22;padding:9px 8px;margin-left:-6px;margin-right:-6px;border-radius:10px;box-shadow:0 4px 12px -6px rgba(0,0,0,.35);flex-wrap:wrap">
-            <span style="font-size:12px;color:rgba(255,255,255,.9) !important;font-weight:600">Período:</span>
-            <button onclick="switchDrScorePeriod(7)"  id="dr-score-7"  class="dm-per-btn ${dmDrPerActivo('dias',7)?'on':''}">7 d</button>
-            <button onclick="switchDrScorePeriod(15)" id="dr-score-15" class="dm-per-btn ${dmDrPerActivo('dias',15)?'on':''}">15 d</button>
-            <button onclick="switchDrScorePeriod(30)" id="dr-score-30" class="dm-per-btn ${dmDrPerActivo('dias',30)?'on':''}">30 d</button>
-            <button onclick="switchDrScorePeriod(60)" id="dr-score-60" class="dm-per-btn ${dmDrPerActivo('dias',60)?'on':''}">60 d</button>
-            <button onclick="switchDrScorePeriod(0)"  id="dr-score-all" class="dm-per-btn ${dmDrPerActivo('dias',0)?'on':''}">Todo</button>
+            <!-- NOCHES, no días. El botón cuenta registros: "30" son las
+                 últimas 30 noches que la persona cargó, tengan la fecha
+                 que tengan. Decía "30 d" y filtraba por calendario, que
+                 en alguien que dejó de registrar daba cero. -->
+            <span style="font-size:12px;color:rgba(255,255,255,.9) !important;font-weight:600">Últimas noches:</span>
+            <button onclick="switchDrScorePeriod(7)"  id="dr-score-7"  class="dm-per-btn ${dmDrPerActivo('dias',7)?'on':''}">7</button>
+            <button onclick="switchDrScorePeriod(15)" id="dr-score-15" class="dm-per-btn ${dmDrPerActivo('dias',15)?'on':''}">15</button>
+            <button onclick="switchDrScorePeriod(30)" id="dr-score-30" class="dm-per-btn ${dmDrPerActivo('dias',30)?'on':''}">30</button>
+            <button onclick="switchDrScorePeriod(60)" id="dr-score-60" class="dm-per-btn ${dmDrPerActivo('dias',60)?'on':''}">60</button>
+            <button onclick="switchDrScorePeriod(0)"  id="dr-score-all" class="dm-per-btn ${dmDrPerActivo('dias',0)?'on':''}">Todas</button>
             ${dmSelectorMesDrHtml(subj)}
           </div>
           <div id="dr-score-panel-wrap">${renderSleepScorePanel(drScoreEntries, (function(){try{const _d=S.viewData&&S.viewData.dob?new Date(S.viewData.dob):null;return _d?Math.floor((Date.now()-_d)/31557600000):null;}catch(_){return null;}})(), 'doctor')}</div>

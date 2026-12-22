@@ -112,4 +112,64 @@ assert.ok(/el eje se estir/.test(tarjeta),
 assert.ok(/_dmEsperaChart/.test(app), 'el aviso de Chart.js no reintenta');
 assert.ok(/_dmEsperaChart <= 3/.test(app), 'reintenta menos de tres veces');
 
+
+// ── 6. El alto de fila se mide en PÍXELES, no en unidades del SVG ───
+//
+// El SVG escala uniforme: con width:100% y height:auto el alto sale del
+// viewBox por regla de tres. En un teléfono de 342 px un dibujo de 650
+// unidades de ancho se achica a 0,53, así que una fila de 13 unidades
+// se dibujaba a 7 px. No estaba comprimido por diseño: era la
+// geometría. Y la fórmula vieja (420/noches) lo apretaba más cuantas
+// más noches había, que es al revés de lo que hace falta.
+const _N = [];
+for(let i = 0; i < 60; i++){
+  const d = new Date(2026, 5, 1 + i);
+  _N.push({ diary_date:d.toISOString().slice(0,10), bedtime:'23:30',
+            wake_time:'07:10', get_up_time:'07:25' });
+}
+[[324, 'un teléfono'], [680, 'una pantalla grande']].forEach(function(caso){
+  const anchoPx = caso[0];
+  const s = win.dmActogramaSVG(_N, { anchoPx: anchoPx, filaPx: 15 });
+  const vb = s.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);
+  const escala = anchoPx / vb[2];
+  // El alto de fila en píxeles reales tiene que dar ~15 en los dos.
+  const filaPx = (vb[3] * escala - 28) / _N.length;
+  assert.ok(Math.abs(filaPx - 15) < 2.5,
+    'en ' + caso[1] + ' (' + anchoPx + 'px) la fila mide ' + filaPx.toFixed(1) +
+    ' px en vez de 15: el actograma queda ilegible y no hay nada que scrollear');
+  // Y el margen de los rótulos también, si no "lun 01-06" sale cortado.
+  const x0 = parseFloat(s.match(/<rect x="([\d.]+)" y="0"/)[1]);
+  assert.ok(Math.abs(x0 * escala - 54) < 6,
+    'en ' + caso[1] + ' el margen de las fechas mide ' + (x0*escala).toFixed(0) +
+    ' px: los rótulos se cortan contra el borde');
+});
+// Más noches no pueden achicar las filas.
+const _N200 = _N.concat(_N).concat(_N).concat(_N);
+const vbA = win.dmActogramaSVG(_N, {anchoPx:324, filaPx:15}).match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);
+const vbB = win.dmActogramaSVG(_N200, {anchoPx:324, filaPx:15}).match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);
+assert.ok(vbB[3] > vbA[3] * 3.5,
+  'con cuatro veces más noches el dibujo no creció: las está comprimiendo para que entren');
+
+// Y la app le pasa el ancho real del contenedor.
+assert.ok(/anchoPx: _ancho > 40/.test(app), 'la app no mide el ancho del contenedor');
+assert.ok(/addEventListener\('resize'/.test(app) && /_dmActoNochesPat/.test(app),
+  'al girar el teléfono el actograma no se redibuja y las filas quedan del alto viejo');
+
+// ── 7. "30" son 30 NOCHES REGISTRADAS, no 30 días del calendario ────
+//
+// Una paciente cuyo último registro es del 05-11, mirada el 21-12: la
+// ventana de calendario está vacía, el filtro caía al historial
+// completo, y hacía falta un cartel amarillo para explicar que lo que
+// se veía no era lo que decía el botón.
+assert.ok(/function dmUltimasNoches/.test(app), 'falta dmUltimasNoches');
+assert.ok(!/setDate\(c\.getDate\(\)-days\)/.test(app),
+  'el período del paciente sigue filtrando por días del calendario');
+assert.ok(/const filtered = dmUltimasNoches\(all, days\)/.test(app),
+  'switchScorePeriod no usa las últimas N noches registradas');
+assert.ok(/const _d = dmUltimasNoches\(subjTodas, _per\.valor\)/.test(app),
+  'el panel profesional sigue filtrando por calendario');
+// Y el rótulo tiene que decir lo que cuenta.
+assert.ok(/Últimas noches:/.test(app), 'los botones siguen diciendo días');
+assert.ok(!/>7 d<\/button>/.test(app), 'quedó un botón rotulado en días');
+
 console.log('OK 113 — la tarjeta se lee, scrollea solo el dibujo, el período redibuja y el eje se estira');

@@ -108,10 +108,44 @@
   function dmActogramaSVG(noches, op){
     op = op || {};
     var P   = Object.assign({}, PALETA, op.paleta || {});
-    var X0  = op.margen != null ? op.margen : 46;
     var W   = op.ancho  != null ? op.ancho  : 600;
+
+    // El margen de los rótulos también se mide en PÍXELES. Fijo en
+    // unidades del dibujo, en el teléfono se encogía con todo lo demás
+    // y "lun 01-06" salía cortado por el borde izquierdo.
+    //
+    // Se despeja: quiero que el margen ocupe Lpx de los anchoPx del
+    // contenedor, con el gráfico midiendo W+4 unidades.
+    //    X0 / (X0 + W + 4) = Lpx / anchoPx   →   X0 = Lpx(W+4)/(anchoPx-Lpx)
+    var _Lpx = op.margenPx || 54;
+    var X0;
+    if(op.margen != null)                X0 = op.margen;
+    else if(op.anchoPx > _Lpx + 60)      X0 = _Lpx*(W+4)/(op.anchoPx-_Lpx);
+    else                                 X0 = 46;
+
+    // ── EL ALTO DE FILA NO SE PUEDE ELEGIR EN UNIDADES DEL SVG ───
+    //
+    // El SVG escala UNIFORME: con width:100% y height:auto, el alto
+    // sale del viewBox por regla de tres. En un teléfono de 360 px un
+    // dibujo de 650 unidades de ancho se achica a 0,55, así que una
+    // fila de 13 unidades se dibuja a 7 píxeles. No estaba comprimido
+    // por una decisión de diseño: era la geometría. Y la fórmula
+    // 420/noches encima lo apretaba más cuantas más noches había,
+    // que es justo al revés de lo que hace falta.
+    //
+    // Por eso la app pasa el ancho REAL en píxeles del contenedor y
+    // acá se calcula cuántas unidades del dibujo entran en un píxel.
+    // Con eso, una fila de 15 px mide 15 px en cualquier pantalla y el
+    // gráfico crece hacia abajo, que es para lo que está el scroll.
+    //
+    // U = unidades de dibujo por píxel de pantalla.
+    var TOTAL = X0 + W + 4;
+    var U = (op.anchoPx && op.anchoPx > 40) ? (TOTAL / op.anchoPx) : 1;
     var FY  = op.altoFila != null ? op.altoFila
-            : Math.max(6.5, Math.min(13, 420/Math.max(1, noches.length)));
+            : Math.max(9, (op.filaPx || 15) * U);
+    // Las letras y los trazos escalan con lo mismo, si no se achican
+    // en el teléfono exactamente igual que las filas.
+    var f = function(px){ return (px * U).toFixed(2); };
     var zona = (!op.sinLuz && op.zona) ? op.zona : null;
     var N = noches || [];
     if(!N.length) return '';
@@ -207,7 +241,7 @@
     for(var h = 0; h <= HORAS; h += 3){
       var gx = X0 + h/HORAS*W;
       rejilla += '<line x1="'+gx.toFixed(1)+'" y1="0" x2="'+gx.toFixed(1)+'" y2="'+alto+
-                 '" stroke="#8fa0bd" stroke-width="0.4" opacity="0.28"/>';
+                 '" stroke="#8fa0bd" stroke-width="'+f(0.45)+'" opacity="0.28"/>';
     }
 
     // ── Las barras ───────────────────────────────────────────────
@@ -292,7 +326,7 @@
       var ef = _min(e.exercise_end), em = parseInt(e.exercise_mins,10);
       if(ef != null && em > 0) bar(ef - Math.min(em,240), ef, P.ejer, '', 245);
       cuerpo += '<line x1="'+X0+'" y1="'+(y+FY)+'" x2="'+(X0+W)+'" y2="'+(y+FY)+
-                '" stroke="#fff" stroke-width="0.55" opacity="0.5"/>';
+                '" stroke="#fff" stroke-width="'+f(0.6)+'" opacity="0.5"/>';
     });
 
     // ── Promedios con ±1 SD, por encima de todo ──────────────────
@@ -330,15 +364,15 @@
       // Trazo doble: blanco abajo, color arriba. Así la línea se ve
       // igual sobre el fondo de día claro y sobre la noche casi negra.
       prom += '<line x1="'+x.toFixed(1)+'" y1="-7.5" x2="'+x.toFixed(1)+'" y2="'+alto+
-              '" stroke="#fff" stroke-width="2.2" opacity="0.65"/>'+
+              '" stroke="#fff" stroke-width="'+f(2.4)+'" opacity="0.65"/>'+
               '<line x1="'+x.toFixed(1)+'" y1="-7.5" x2="'+x.toFixed(1)+'" y2="'+alto+
-              '" stroke="'+col+'" stroke-width="1" stroke-dasharray="2.4 1.8"/>';
+              '" stroke="'+col+'" stroke-width="'+f(1.1)+'" stroke-dasharray="'+f(2.6)+' '+f(2)+'"/>';
     });
 
     // ── Rótulos ──────────────────────────────────────────────────
     var rot = '';
     for(var k = 0; k <= HORAS; k += 3){
-      rot += '<text x="'+(X0 + k/HORAS*W).toFixed(1)+'" y="-11" font-size="7.6" fill="#94a3b8" '+
+      rot += '<text x="'+(X0 + k/HORAS*W).toFixed(1)+'" y="'+(-11*U).toFixed(1)+'" font-size="'+f(8)+'" fill="#94a3b8" '+
              'text-anchor="middle">'+((12+k)%24)+'h</text>';
     }
     N.forEach(function(e,i){
@@ -346,7 +380,7 @@
       var libre = (e.day_type === 'free') || d.getDay() === 0 || d.getDay() === 6;
       var et = (typeof window.dmFilaActograma === 'function')
              ? window.dmFilaActograma(e.diary_date) : String(e.diary_date||'');
-      rot += '<text x="'+(X0-5)+'" y="'+(i*FY + FY*0.74).toFixed(1)+'" font-size="6.8" '+
+      rot += '<text x="'+(X0-5)+'" y="'+(i*FY + FY*0.74).toFixed(1)+'" font-size="'+f(7.4)+'" '+
              'text-anchor="end" fill="'+(libre?'#0F2820':'#7a8a99')+'" font-weight="'+
              (libre?'700':'400')+'">'+et+'</text>';
     });
@@ -368,11 +402,12 @@
       });
     }
 
-    return '<svg viewBox="0 -20 '+(X0+W+4)+' '+(alto+28)+'" xmlns="http://www.w3.org/2000/svg" '+
+    var MT = 20*U, MB = 8*U;
+    return '<svg viewBox="0 '+(-MT).toFixed(1)+' '+(X0+W+4)+' '+(alto+MT+MB).toFixed(1)+'" xmlns="http://www.w3.org/2000/svg" '+
            'style="display:block;width:100%;height:auto">'+
            '<defs>'+defs+'</defs>'+ fondo + rejilla + cuerpo +
            '<rect x="'+X0+'" y="0" width="'+W+'" height="'+alto+'" fill="none" '+
-           'stroke="#cbd5e1" stroke-width="0.5"/>'+ prom + rot + toque +'</svg>';
+           'stroke="#cbd5e1" stroke-width="'+f(0.55)+'"/>'+ prom + rot + toque +'</svg>';
   }
 
   // Cuántas horas mide el eje para estas noches. La app lo necesita
