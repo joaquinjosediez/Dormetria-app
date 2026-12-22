@@ -80,14 +80,31 @@ assert.ok(sinLuz.indexOf(P.sue) > -1, 'no usa el verde de sueño');
 assert.ok(!/fill="#185fa5"/.test(sinLuz), 'la siesta volvió a tener color propio');
 
 // Las dos líneas de promedio tienen que estar.
+// Cada promedio son DOS punteados del mismo tono —uno oscuro y uno
+// claro— desfasados medio período. Una línea de un solo color no puede
+// verse sobre el fondo de día claro Y sobre la noche casi negra: el
+// verde oscuro desaparecía justo en la franja de la noche, que es donde
+// cae la hora de acostarse.
 const lineas = (sinLuz.match(/stroke-dasharray/g)||[]).length;
-assert.equal(lineas, 2, 'esperaba 2 líneas de promedio, hay ' + lineas);
+assert.equal(lineas, 4,
+  'esperaba 2 punteados por promedio (oscuro + claro), hay ' + lineas + ' en total');
+assert.ok(/stroke-dashoffset="[\d.]+"/.test(sinLuz),
+  'los dos punteados no están desfasados: se superponen y queda uno solo visible');
+[P.camaOsc, P.camaCla, P.levOsc, P.levCla].forEach(function(c){
+  assert.ok(sinLuz.indexOf(c) > -1, 'falta el tono ' + c + ' en las líneas de promedio');
+});
 // Y la banda de ±1 SD con ellas, DOS veces cada una: la sombra sobre las
 // noches y la regleta del margen superior. La regleta existe porque una
 // banda translúcida sobre el fondo de noche casi negro no se ve.
-const bandas = (sinLuz.match(/opacity="0\.(16|45)"/g)||[]).length;
+// La sombra sobre las noches va en el tono CLARO: al 16 % en verde
+// oscuro sobre el azul casi negro de la noche no se veía nada.
+// 0.55 y 0.2 son exclusivos de las bandas. 0.5 no servía: es también
+// la opacidad de las líneas blancas que separan las noches.
+const bandas = (sinLuz.match(/opacity="0\.(2|55)"/g)||[]).length;
 assert.equal(bandas, 4,
   'esperaba 2 bandas de ±1 SD (sombra + regleta) por cada horario, hay ' + bandas);
+assert.ok(new RegExp('fill="'+P.camaCla+'" opacity="0.2"').test(sinLuz),
+  'la banda de ±1 desvío sigue en el tono oscuro: sobre la noche no se ve');
 // Las líneas de promedio van DESPUÉS de las barras en el SVG: dibujadas
 // antes quedaban tapadas por el sueño y por el fondo de noche.
 assert.ok(sinLuz.lastIndexOf('stroke-dasharray') > sinLuz.lastIndexOf('rx="1.2"'),
@@ -208,8 +225,36 @@ assert.ok(/fill="#FFFFFF"/i.test(conLuz),
 assert.ok(!/fill="#7C3AED"/i.test(conLuz),
   'con capa de luz las pantallas no deberían ir en violeta');
 // Y la referencia de la app tiene que seguir al dibujo, no al revés.
-assert.ok(/zUsar \? _ref\('#ffffff','Pantallas','#334155'\) : _ref\('#7C3AED','Pantallas'\)/.test(app),
+assert.ok(/zUsar \? _ref\('#ffffff','Pantallas antes de acostarse','#334155'\)/.test(app) &&
+          /_ref\('#7C3AED','Pantallas antes de acostarse'\)/.test(app),
   'la referencia de pantallas no cambia con la capa de luz');
+
+// ── Despertar y pantallas no pueden ser los dos blancos ─────────────
+// Las dos pueden caer de madrugada: alguien que se despierta y mira el
+// teléfono dibujaba dos bloques blancos pegados. Se diferencian por
+// tres cosas a la vez —color, altura y posición— y no por un borde de
+// medio píxel.
+const _mod = fs.readFileSync(path.join(C.RAIZ,'js','dormetria-actograma.js'),'utf8');
+assert.ok(/desp:'#F6C76A'/.test(_mod), 'el despertar volvió a ser blanco');
+assert.ok(/var hh = AL\*0\.55/.test(_mod),
+  'el despertar ocupa el alto completo: se confunde con la barra de pantallas');
+assert.ok(/_ref\('#F6C76A','Despertar en la noche','#B45309',7\)/.test(app),
+  'la referencia no nombra el despertar');
+
+// ── "Promedio ±1 desvío" no decía promedio DE QUÉ ───────────────────
+assert.ok(/_refLinea\('#15803d','#7EE8A4','Promedio de acostarse'\)/.test(app) &&
+          /_refLinea\('#b45309','#FBBF60','Promedio de levantarse'\)/.test(app),
+  'la referencia junta las dos líneas de promedio en una sola entrada');
+assert.ok(/function\s*\(c1, c2, txt\)/.test(app) || /_refLinea = function/.test(app),
+  'las líneas de promedio se dibujan como cuadraditos, que se confunden con el verde del sueño');
+
+// ── El período menstrual solo si aparece ────────────────────────────
+// En un paciente varón ese color no va a estar nunca, y una referencia
+// que nombra algo que no está obliga a buscarlo.
+assert.ok(/_hayPeriodo \? _ref\('#D4568A'/.test(app),
+  'la referencia nombra el período menstrual siempre');
+assert.ok(/var _hayPeriodo = N\.some/.test(app),
+  'el criterio tiene que ser el dato de estas noches, no el sexo de la ficha');
 // Y la referencia NO puede usar las clases del tema oscuro. Salió a
 // producción con .dm-refs —color crema— dentro de una tarjeta blanca:
 // la leyenda entera quedó blanco sobre blanco. Lo verifiqué

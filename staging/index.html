@@ -32,7 +32,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer crossorigin="anonymous" onerror="window._chartFailed=true"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js" defer crossorigin="anonymous" onerror="console.warn('chartjs-adapter no cargó')"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3/dist/chartjs-plugin-annotation.min.js" defer crossorigin="anonymous"></script>
-<link rel="stylesheet" href="css/styles.css?v=stg329-3dea11bc">
+<link rel="stylesheet" href="css/styles.css?v=stg330-3dea11bc">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -1397,15 +1397,15 @@
 
 <!-- Modularización (paso 1): helpers de métricas de sueño en archivo aparte.
      Debe cargar ANTES del script principal para que sus funciones existan. -->
-<script src="js/dormetria-sleep-metrics.js?v=stg329-e49c20eb"></script>
-<script src="js/dormetria-motor-orientacion.js?v=stg329-b71206d1"></script>
-<script src="js/dormetria-summary-nuevo.js?v=stg329-e82cc1d4"></script>
-<script src="js/dormetria-render-resumen.js?v=stg329-6d21577d"></script>
-<script src="js/dormetria-tcci.js?v=stg329-a72b2624"></script>
-<script src="js/dormetria-tabla-orden.js?v=stg329-634bff20"></script>
-<script src="js/dormetria-motor-sugerencias.js?v=stg329-f660c354"></script>
-<script src="js/dormetria-ubicacion.js?v=stg329-4b60629c"></script>
-<script src="js/dormetria-actograma.js?v=stg329-6a15ee9a"></script>
+<script src="js/dormetria-sleep-metrics.js?v=stg330-e49c20eb"></script>
+<script src="js/dormetria-motor-orientacion.js?v=stg330-b71206d1"></script>
+<script src="js/dormetria-summary-nuevo.js?v=stg330-e82cc1d4"></script>
+<script src="js/dormetria-render-resumen.js?v=stg330-6d21577d"></script>
+<script src="js/dormetria-tcci.js?v=stg330-a72b2624"></script>
+<script src="js/dormetria-tabla-orden.js?v=stg330-634bff20"></script>
+<script src="js/dormetria-motor-sugerencias.js?v=stg330-f660c354"></script>
+<script src="js/dormetria-ubicacion.js?v=stg330-4b60629c"></script>
+<script src="js/dormetria-actograma.js?v=stg330-fe83ae56"></script>
 <script>
 
 // Detect file:// protocol - CDN scripts won't load, show helpful message
@@ -1424,7 +1424,7 @@ if(window.location.protocol === 'file:'){
 
 // v20260520-final
 const SU='https://sojvsbwpqdwjuvezdhby.supabase.co';
-const APP_VERSION='stg329';
+const APP_VERSION='stg330';
 
 // BANNER DE STAGING. Esta copia apunta al MISMO proyecto de Supabase
 // que produccion: lo que se guarde aca toca datos de pacientes reales.
@@ -17710,12 +17710,29 @@ function dmActoPreview(noches, idDestino, persona){
     // Una referencia es un cuadradito y un texto. Escrita nueve veces
     // a mano, nueve veces se puede escribir un color distinto del que
     // se dibujó.
-    var _ref = function(color, txt, borde){
+    var _ref = function(color, txt, borde, alto){
       return '<span style="display:inline-flex;align-items:center;gap:5px">'+
-             '<i style="display:inline-block;width:11px;height:11px;border-radius:3px;'+
+             '<i style="display:inline-block;width:11px;height:'+(alto||11)+'px;border-radius:3px;'+
              'flex-shrink:0;background:'+color+(borde?';border:1px solid '+borde:'')+'"></i>'+
              txt+'</span>';
     };
+    // Las líneas de promedio no son cuadraditos: son punteados. Un
+    // cuadrado verde al lado de "promedio" se confunde con el verde del
+    // sueño, que es lo que pasaba.
+    var _refLinea = function(c1, c2, txt){
+      return '<span style="display:inline-flex;align-items:center;gap:5px">'+
+             '<i style="display:inline-block;width:13px;height:3px;flex-shrink:0;'+
+             'background:repeating-linear-gradient(90deg,'+c1+' 0 3px,'+c2+' 3px 6px)"></i>'+
+             txt+'</span>';
+    };
+    // El período menstrual solo se nombra si alguna de estas noches lo
+    // tiene. En un paciente varón ese color no va a aparecer nunca, y
+    // una referencia que nombra algo que no está en el dibujo obliga a
+    // buscarlo. El criterio es el DATO, no el sexo: a una mujer que no
+    // registró ninguno en estas noches tampoco le sirve.
+    var _hayPeriodo = N.some(function(e){
+      return (e.has_period === true) || /\uD83E\uDE78|Per[ií]odo/.test(String(e.notes||''));
+    });
     // El eje solo centra la medianoche cuando mide 24 h. Si alguna
     // noche se estiró, decirlo igual seria mentir sobre el dibujo.
     var _horasEje = (typeof dmActoHorasEje === 'function') ? dmActoHorasEje(N) : 24;
@@ -17770,16 +17787,24 @@ function dmActoPreview(noches, idDestino, persona){
         'font-size:11.5px;line-height:1.5;color:#3f3f46">'+
         _ref('#2E8B63','Dormido (y siesta)')+
         _ref('#8fcfae','En cama despierto')+
-        _ref('#D4568A','Per\u00edodo menstrual')+
+        (_hayPeriodo ? _ref('#D4568A','Per\u00edodo menstrual') : '')+
+        // Despertar y pantallas eran los dos blancos y los dos pueden
+        // caer de madrugada. Ahora difieren en color, alto y posición.
+        _ref('#F6C76A','Despertar en la noche','#B45309',7)+
         // El color de las pantallas cambia con la capa de luz: blanco
         // sobre la noche pintada, violeta sobre el fondo claro. Si la
         // referencia no lo sigue, dice un color que no está en el dibujo.
-        (zUsar ? _ref('#ffffff','Pantallas','#334155') : _ref('#7C3AED','Pantallas'))+
+        (zUsar ? _ref('#ffffff','Pantallas antes de acostarse','#334155')
+               : _ref('#7C3AED','Pantallas antes de acostarse'))+
         _ref('#E07A3F','Ejercicio')+
         (zUsar ? _ref('#C8E4F8','Luz de d\u00eda')+
                  _ref('#F2C777','Amanecer / atardecer')+
                  _ref('#141F38','Noche') : '')+
-        _ref('rgba(21,128,61,.3)','Promedio \u00b11 desv\u00edo')+
+        // Dos líneas distintas, dos entradas. Una sola que dijera
+        // "promedio ±1 desvío" no decía promedio DE QUÉ.
+        _refLinea('#15803d','#7EE8A4','Promedio de acostarse')+
+        _refLinea('#b45309','#FBBF60','Promedio de levantarse')+
+        _ref('rgba(21,128,61,.22)','Franja: \u00b11 desv\u00edo alrededor de cada promedio')+
       '</div>'+
       '<div style="padding:0 11px 11px;font-size:10.5px;line-height:1.5;color:#6b7280">'+
         _ejeTxt+
@@ -29425,6 +29450,23 @@ function dmActogramaPdf(doc, noches, x, y, w, altoFila){
       fill(pleno);
       barra(cama + (isNaN(lat)?0:Math.min(lat,240)), desp, fy, ALTO, OFF);
     }
+    // Despertares nocturnos. Mismo ambar y misma media altura que en
+    // pantalla: en el informe tampoco pueden confundirse con las
+    // pantallas, que son del otro color y de altura plena.
+    try{
+      var _aw = e.awakening_detail;
+      if(typeof _aw === 'string' && _aw) _aw = JSON.parse(_aw);
+      if(Array.isArray(_aw)){
+        fill(P.desp || '#F6C76A');
+        _aw.forEach(function(a){
+          var t0 = hhmm(a && (a.time || a.start || a.hora));
+          var du = parseInt(a && (a.duration || a.dur || a.minutos), 10);
+          if(t0 == null) return;
+          barraTope(t0, t0 + Math.max(6, Math.min(isNaN(du)?10:du, 240)),
+                    fy, ALTO*0.55, OFF + ALTO*0.225, 245);
+        });
+      }
+    }catch(_){}
     // En cama ya despierto/a. Con tope: una salida anotada antes del
     // despertar —cinco minutos al reves, un tipeo— daba la vuelta al
     // reloj y pintaba un dia entero en la cama.
@@ -29950,17 +29992,24 @@ async function exportInformeParaProfesional(modo, sujeto){
         const _cl = (typeof dmActoClaro==='function') ? dmActoClaro : function(c){ return c; };
         const _h2r = function(hex){ const h=String(hex||'').replace('#','');
           return [parseInt(h.slice(0,2),16)||0, parseInt(h.slice(2,4),16)||0, parseInt(h.slice(4,6),16)||0]; };
+        // El período menstrual solo se nombra si alguna de estas noches
+        // lo tiene: en un informe de un paciente varón esa línea no
+        // corresponde a nada del dibujo.
+        const _hayPer = _noches.some(function(e){
+          try{ return (typeof dmEsPeriodo==='function') && dmEsPeriodo(e); }catch(_){ return false; }
+        });
         const _REFS = [
           ['barra',_h2r(_P.sue||'#2E8B63'),             'dormido (de noche y en siestas)'],
           ['barra',_h2r(_cl(_P.sue||'#2E8B63',20)),     'acostado/a sin dormir (latencia)'],
           ['barra',_h2r(_cl(_P.sue||'#2E8B63',28)),     'despierto/a en la cama'],
-          ['barra',_h2r(_P.per||'#D4568A'),             'per\u00edodo menstrual'],
+          ['media',_h2r(_P.desp||'#F6C76A'),            'despertar en la noche (barra m\u00e1s baja)'],
           ['barra',_h2r(_P.pantSinLuz||'#7C3AED'),      'pantallas antes de acostarse'],
           ['barra',_h2r(_P.ejer||'#E07A3F'),            'ejercicio (ancho = duraci\u00f3n)'],
           ['punto',[120,53,15],                         '\u00faltima cafe\u00edna'],
           ['rombo',[136,19,55],                         '\u00faltimo alcohol'],
           ['fondo',[243,244,246],                       'noche que termina en ma\u00f1ana libre']
         ];
+        if(_hayPer) _REFS.push(['barra',_h2r(_P.per||'#D4568A'),'per\u00edodo menstrual']);
         doc.setFont('helvetica','normal'); doc.setFontSize(6.2);
         let _cx = mg, _filaRef = 0;
         const _anchoUtil = W - mg*2;
@@ -29974,6 +30023,7 @@ async function exportInformeParaProfesional(modo, sujeto){
           else if(tipo==='rombo'){ doc.triangle(_cx,_ry+1.1,_cx+0.9,_ry+0.2,_cx+1.8,_ry+1.1,'F');
                                    doc.triangle(_cx,_ry+1.1,_cx+0.9,_ry+2.0,_cx+1.8,_ry+1.1,'F'); }
           else if(tipo==='punto') doc.circle(_cx+0.9, _ry+1.1, 0.8, 'F');
+          else if(tipo==='media') doc.rect(_cx, _ry+0.85, 3.2, 0.9, 'F');
           else if(tipo==='fondo'){ doc.rect(_cx, _ry+0.3, 3.2, 1.8, 'F');
                                    doc.setDrawColor(203,213,225); doc.setLineWidth(0.15);
                                    doc.rect(_cx, _ry+0.3, 3.2, 1.8); }

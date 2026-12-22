@@ -58,6 +58,13 @@
     dia:'#C8E4F8', cre:'#F2C777', noche:'#141F38',
     sue:'#2E8B63', per:'#D4568A', ejer:'#E07A3F',
     pant:'#FFFFFF', pantSinLuz:'#7C3AED',
+    // Despertar nocturno: ámbar, no blanco. Ver el comentario en el
+    // dibujo del despertar.
+    desp:'#F6C76A', despBorde:'#B45309',
+    // Cada promedio tiene DOS tonos: uno oscuro que se lee sobre el
+    // fondo de día y uno claro que se lee sobre la noche pintada.
+    camaOsc:'#15803d', camaCla:'#7EE8A4',
+    levOsc:'#b45309',  levCla:'#FBBF60',
     oscLibre: 12, aclara: 20
   };
 
@@ -298,8 +305,28 @@
           var t0 = _min(a && (a.time || a.start || a.hora));
           var dd = parseInt(a && (a.duration || a.dur || a.minutos), 10);
           if(t0 == null) return;
-          bar(t0, t0 + Math.max(6, Math.min(isNaN(dd)?10:dd, 240)),
-              '#FFFFFF', ' stroke="#ea580c" stroke-width="0.4"', 245);
+          // ── NO blanco, y NO de altura plena ────────────────────
+          //
+          // Era un bloque blanco de altura plena con un contorno de
+          // 0,4 px, igual que las pantallas. Dos cosas distintas del
+          // mismo color no se distinguen con un borde fino en una
+          // fila de 15 px, y encima las dos pueden caer de
+          // madrugada: alguien que se despierta y mira el teléfono
+          // dibujaba dos bloques blancos pegados.
+          //
+          // Ahora se diferencian por tres cosas a la vez —color,
+          // altura y posición— y no por una sola. El despertar es
+          // ámbar, ocupa el 55 % del alto y queda centrado, así que
+          // se lee como una interrupción DENTRO de la barra de
+          // sueño; la pantalla es de altura plena y queda antes de
+          // acostarse, afuera del sueño.
+          var tw = tramo(t0, t0 + Math.max(6, Math.min(isNaN(dd)?10:dd, 240)), 245);
+          if(tw.w > 0.15){
+            var hh = AL*0.55, yy = y + OF + (AL-hh)/2;
+            cuerpo += '<rect x="'+tw.x.toFixed(1)+'" y="'+yy.toFixed(1)+
+              '" width="'+tw.w.toFixed(1)+'" height="'+hh.toFixed(1)+
+              '" fill="'+P.desp+'" stroke="'+P.despBorde+'" stroke-width="'+f(0.5)+'" rx="'+f(0.8)+'"/>';
+          }
         });
       }catch(_){}
 
@@ -343,9 +370,9 @@
     var eCama = dmEstadisticaHoraria(N.map(function(e){ return e.bedtime; }));
     var eLev  = dmEstadisticaHoraria(N.map(function(e){ return e.get_up_time || e.wake_time; }));
     var prom = '';
-    [[eCama, '#15803d'], [eLev, '#b45309']].forEach(function(par){
+    [[eCama, P.camaOsc, P.camaCla], [eLev, P.levOsc, P.levCla]].forEach(function(par){
       var st = par[0]; if(!st) return;
-      var col = par[1];
+      var col = par[1], claro = par[2];
       var seg = function(ini, fin, y, h, f, o){
         var t = tramo(ini, fin);
         if(t.w > 0.2) prom += '<rect x="'+t.x.toFixed(1)+'" y="'+y+'" width="'+t.w.toFixed(1)+
@@ -358,15 +385,30 @@
         if(off(b) > off(a)) seg(a, b, y, h, f, o);
         else { seg(a, 720+MIN-0.01, y, h, f, o); seg(720, b, y, h, f, o); }
       };
-      partir(-7.5, 4, col, 0.45);            // regleta, fuera del gráfico
-      partir(0, alto, col, 0.16);            // sombra sobre las noches
+      partir(-7.5*U, 4*U, col, 0.55);        // regleta, fuera del gráfico
+      // La banda va en el tono CLARO: al 16 % en verde oscuro sobre el
+      // azul casi negro de la noche no se veía nada.
+      partir(0, alto, claro, 0.20);
       var x = px(st.media);
-      // Trazo doble: blanco abajo, color arriba. Así la línea se ve
-      // igual sobre el fondo de día claro y sobre la noche casi negra.
-      prom += '<line x1="'+x.toFixed(1)+'" y1="-7.5" x2="'+x.toFixed(1)+'" y2="'+alto+
-              '" stroke="#fff" stroke-width="'+f(2.4)+'" opacity="0.65"/>'+
-              '<line x1="'+x.toFixed(1)+'" y1="-7.5" x2="'+x.toFixed(1)+'" y2="'+alto+
-              '" stroke="'+col+'" stroke-width="'+f(1.1)+'" stroke-dasharray="'+f(2.6)+' '+f(2)+'"/>';
+      // ── Dos punteados entrelazados ─────────────────────────────
+      //
+      // Una línea de un solo color no puede verse sobre el fondo de
+      // día claro Y sobre la noche casi negra: el verde oscuro
+      // desaparecía justo en la franja de la noche, que es donde cae
+      // la hora de acostarse. El truco del trazo blanco abajo tampoco
+      // alcanzaba, porque el color iba encima.
+      //
+      // Se dibujan dos punteados del MISMO tono, uno oscuro y uno
+      // claro, desfasados medio período: donde falta uno está el
+      // otro. Sobre la noche se ve el claro, sobre el día el oscuro,
+      // y en los dos casos el color sigue diciendo cuál línea es.
+      var d1 = f(3), d2 = f(3);
+      var linea = function(c, off){
+        return '<line x1="'+x.toFixed(1)+'" y1="'+(-7.5*U).toFixed(1)+'" x2="'+x.toFixed(1)+
+               '" y2="'+alto+'" stroke="'+c+'" stroke-width="'+f(1.5)+
+               '" stroke-dasharray="'+d1+' '+d2+'" stroke-dashoffset="'+off+'"/>';
+      };
+      prom += linea(col, 0) + linea(claro, d1);
     });
 
     // ── Rótulos ──────────────────────────────────────────────────

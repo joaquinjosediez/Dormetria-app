@@ -123,15 +123,19 @@ r.ok(/Líneas punteadas: hora promedio de acostarse/.test(app),
     require('path').join(C.RAIZ,'js','dormetria-actograma.js'),'utf8'))(_w);
   const i = app.indexOf('const _REFS = [');
   const _ayud = app.slice(app.lastIndexOf("const _P = ", i), i);  // va ANTES de _REFS
+  // _hayPer depende de las noches del informe, que acá no existen: se
+  // evalúa la tabla base y después se comprueba aparte que el período
+  // se agregue solo cuando corresponde.
+  const _ayudSinPer = _ayud.replace(/const _hayPer = [\s\S]*?\}\);\n/, '');
   const REFS = new Function('DM_ACTO_PALETA','dmActoClaro',
-    _ayud + 'return ' + app.slice(app.indexOf('[', i), app.indexOf('];', i) + 1)
+    _ayudSinPer + 'return ' + app.slice(app.indexOf('[', i), app.indexOf('];', i) + 1)
   )(_w.DM_ACTO_PALETA, _w.dmActoClaro);
   const etiquetas = REFS.map(x => x[2]);
   r.ok(REFS.length >= 9, 'hay ' + REFS.length + ' referencias');
   // 'período menstrual', no 'noche con menstruación': es el término que
   // usa el profesional y el que figura en la historia clínica.
   ['dormido (de noche y en siestas)', 'acostado/a sin dormir (latencia)', 'despierto/a en la cama',
-   'per\u00edodo menstrual',
+   'despertar en la noche (barra m\u00e1s baja)',
    'pantallas antes de acostarse', 'ejercicio (ancho = duraci\u00f3n)', '\u00faltima cafe\u00edna',
    '\u00faltimo alcohol', 'noche que termina en ma\u00f1ana libre'
   ].forEach(function(t){
@@ -154,6 +158,16 @@ r.ok(/Líneas punteadas: hora promedio de acostarse/.test(app),
        '  y la referencia nombra ese mismo color, no uno escrito aparte');
   r.ok(/dormido \(de noche y en siestas\)/.test(app),
        '  y dice que ese verde incluye las siestas');
+
+  // El período menstrual NO está en la tabla base: se agrega solo si
+  // alguna de las noches del informe lo tiene. En un informe de un
+  // paciente varón esa línea no corresponde a nada del dibujo.
+  r.ok(etiquetas.indexOf('per\u00edodo menstrual') === -1,
+       'el per\u00edodo menstrual no se nombra por defecto');
+  r.ok(/if\(_hayPer\) _REFS\.push/.test(app),
+       '  y se agrega cuando alguna noche lo tiene');
+  r.ok(/_noches\.some\(function\(e\)\{[\s\S]{0,160}dmEsPeriodo\(e\)/.test(app),
+       '  mirando el dato, no el sexo cargado en la ficha');
   r.ok(etiquetas.every(t => t.length > 5),
        '  ninguna abreviada  \u00b7 la mas corta: "' +
        etiquetas.slice().sort((a,b)=>a.length-b.length)[0] + '"');
