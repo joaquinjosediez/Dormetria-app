@@ -209,9 +209,8 @@
     var alto = N.length*FY;
 
     N.forEach(function(e,i){
-      var d = new Date(String(e.diary_date)+'T12:00:00');
-      var libre = (e.day_type === 'free') || d.getDay() === 0 || d.getDay() === 6;
-      // El día libre oscurece SOLO el fondo. Las barras no: el verde de
+      var libre = dmNocheLibre(e);
+      // La noche libre oscurece SOLO el fondo. Las barras no: el verde de
       // "dormido" tiene que ser el mismo todos los días o deja de poder
       // compararse de un vistazo.
       var D = function(c){ return libre ? dmOscuro(c, P.oscLibre) : c; };
@@ -427,8 +426,7 @@
              '" font-size="'+f(7.5)+'" fill="#94a3b8" text-anchor="middle">'+((12+k)%24)+'h</text>';
     }
     N.forEach(function(e,i){
-      var d = new Date(String(e.diary_date)+'T12:00:00');
-      var libre = (e.day_type === 'free') || d.getDay() === 0 || d.getDay() === 6;
+      var libre = dmNocheLibre(e);
       var et = (typeof window.dmFilaActograma === 'function')
              ? window.dmFilaActograma(e.diary_date) : String(e.diary_date||'');
       rot += '<text x="'+(X0-5)+'" y="'+(i*FY + FY*0.74).toFixed(1)+'" font-size="'+f(7.4)+'" '+
@@ -488,6 +486,35 @@
       }).join('')+'</div>';
   }
 
+  // ── ¿Esa noche fue libre? ────────────────────────────────────────
+  //
+  // Una fila NO es un día: es una noche, y se rotula con el día en que
+  // EMPIEZA. `diary_date` es la mañana en que la persona se despertó,
+  // así que:
+  //
+  //     diary_date = sábado  →  fila "vie"  →  noche del viernes
+  //     diary_date = domingo →  fila "sáb"  →  noche del sábado
+  //
+  // Y esas dos SON las noches libres de una semana de lunes a viernes:
+  // lo que define una noche libre es que a la mañana siguiente no suena
+  // el despertador, y el despertador corta el FINAL del sueño. La noche
+  // del domingo termina el lunes con alarma, así que no es libre
+  // aunque empiece en fin de semana.
+  //
+  // La regla estaba escrita cinco veces en la app con la misma
+  // expresión. Acá queda una sola, y la declaración del paciente
+  // (`day_type`) manda sobre el calendario: alguien que trabaja los
+  // sábados no tiene por qué discutirle al gráfico.
+  function dmNocheLibre(e){
+    if(!e) return false;
+    if(e.day_type === 'free') return true;
+    if(e.day_type === 'work') return false;
+    try{
+      var d = new Date(String(e.diary_date)+'T12:00:00').getDay();
+      return d === 0 || d === 6;
+    }catch(_){ return false; }
+  }
+
   // Cuántas horas mide el eje para estas noches. La app lo necesita
   // para no afirmar que la medianoche queda al centro cuando el eje se
   // estiró: una frase que depende de los datos del paciente y no se
@@ -527,6 +554,7 @@
   window.dmActogramaSVG       = dmActogramaSVG;
   window.dmActoHorasEje       = dmActoHorasEje;
   window.dmActoReglaHtml      = dmActoReglaHtml;
+  window.dmNocheLibre         = dmNocheLibre;
   window.dmEstadisticaHoraria = dmEstadisticaHoraria;
   window.dmResumenHorarios    = dmResumenHorarios;
   window.dmActoClaro          = dmClaro;

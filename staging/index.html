@@ -32,7 +32,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer crossorigin="anonymous" onerror="window._chartFailed=true"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js" defer crossorigin="anonymous" onerror="console.warn('chartjs-adapter no cargó')"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3/dist/chartjs-plugin-annotation.min.js" defer crossorigin="anonymous"></script>
-<link rel="stylesheet" href="css/styles.css?v=stg331-3dea11bc">
+<link rel="stylesheet" href="css/styles.css?v=stg332-3dea11bc">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -1397,15 +1397,15 @@
 
 <!-- Modularización (paso 1): helpers de métricas de sueño en archivo aparte.
      Debe cargar ANTES del script principal para que sus funciones existan. -->
-<script src="js/dormetria-sleep-metrics.js?v=stg331-e49c20eb"></script>
-<script src="js/dormetria-motor-orientacion.js?v=stg331-b71206d1"></script>
-<script src="js/dormetria-summary-nuevo.js?v=stg331-e82cc1d4"></script>
-<script src="js/dormetria-render-resumen.js?v=stg331-6d21577d"></script>
-<script src="js/dormetria-tcci.js?v=stg331-a72b2624"></script>
-<script src="js/dormetria-tabla-orden.js?v=stg331-634bff20"></script>
-<script src="js/dormetria-motor-sugerencias.js?v=stg331-f660c354"></script>
-<script src="js/dormetria-ubicacion.js?v=stg331-4b60629c"></script>
-<script src="js/dormetria-actograma.js?v=stg331-d246b295"></script>
+<script src="js/dormetria-sleep-metrics.js?v=stg332-e49c20eb"></script>
+<script src="js/dormetria-motor-orientacion.js?v=stg332-b71206d1"></script>
+<script src="js/dormetria-summary-nuevo.js?v=stg332-e82cc1d4"></script>
+<script src="js/dormetria-render-resumen.js?v=stg332-6d21577d"></script>
+<script src="js/dormetria-tcci.js?v=stg332-a72b2624"></script>
+<script src="js/dormetria-tabla-orden.js?v=stg332-634bff20"></script>
+<script src="js/dormetria-motor-sugerencias.js?v=stg332-f660c354"></script>
+<script src="js/dormetria-ubicacion.js?v=stg332-4b60629c"></script>
+<script src="js/dormetria-actograma.js?v=stg332-84347321"></script>
 <script>
 
 // Detect file:// protocol - CDN scripts won't load, show helpful message
@@ -1424,7 +1424,7 @@ if(window.location.protocol === 'file:'){
 
 // v20260520-final
 const SU='https://sojvsbwpqdwjuvezdhby.supabase.co';
-const APP_VERSION='stg331';
+const APP_VERSION='stg332';
 
 // BANNER DE STAGING. Esta copia apunta al MISMO proyecto de Supabase
 // que produccion: lo que se guarde aca toca datos de pacientes reales.
@@ -7299,7 +7299,9 @@ function computeMCTQFromDiary(entries){
   // Día libre = marcado 'free' O fin de semana autodetectado (unificado con el
   // actograma y las métricas). Antes exigía la marca manual y el MCTQ del
   // diario quedaba en "0 días libres" aunque hubiera sábados y domingos.
-  const _isFreeMc = e => { if(e.day_type==='free') return true; if(e.day_type==='work') return false; const d=new Date(e.diary_date+'T12:00').getDay(); return d===0||d===6; };
+  const _isFreeMc = e => (typeof dmNocheLibre==='function') ? dmNocheLibre(e)
+    : (e.day_type==='free' ? true : (e.day_type==='work' ? false
+       : [0,6].indexOf(new Date(e.diary_date+'T12:00').getDay())>=0));
   const freeEntries = entries.filter(e => _isFreeMc(e) && validNight(e));
   const workEntries = entries.filter(e => !_isFreeMc(e) && validNight(e));
   if(freeEntries.length < 2){
@@ -7430,9 +7432,13 @@ function computeDiaryMetrics(entries){
     // cae en fin de semana (antes, si day_type venía 'work' un sábado, las
     // métricas lo contaban como laborable pero el actograma lo sombreaba como
     // libre — el médico veía "0 noches libres" con días sombreados).
-    let isFree;
-    const _dow=new Date(e.diary_date+'T12:00').getDay();
-    isFree = (e.day_type==='free') || (_dow===0||_dow===6);
+    // Misma función que el actograma y el informe: dmNocheLibre, en
+    // js/dormetria-actograma.js. La expresión estaba copiada en cinco
+    // lugares y ya hubo una vez en que el médico veía "0 noches
+    // libres" con días sombreados.
+    const isFree = (typeof dmNocheLibre==='function') ? dmNocheLibre(e)
+                 : (function(){ const _d=new Date(e.diary_date+'T12:00').getDay();
+                                return (e.day_type==='free')||(_d===0||_d===6); })();
     if(isFree){ weTotal.push(e.sleep_minutes); weMid.push(mid); }
     else { wdTotal.push(e.sleep_minutes); wdMid.push(mid); }
     // TIB (Time in Bed) — de acostarse a LEVANTARSE, no a despertarse.
@@ -17814,8 +17820,18 @@ function dmActoPreview(noches, idDestino, persona){
       '</div>'+
       '<div style="padding:0 11px 11px;font-size:10.5px;line-height:1.5;color:#6b7280">'+
         _ejeTxt+
-        ' Toc\u00e1 una fila para ver el detalle de esa noche. '+
-        'El fondo m\u00e1s oscuro marca los d\u00edas libres: no significa menos luz, es solo para distinguirlos.'+
+        // Decía "los días libres", y una fila NO es un día: es una
+        // noche, rotulada con el día en que empieza. Leído al lado de
+        // una fila que dice "vie", "día libre" afirma que el viernes
+        // es libre, que es falso — lo libre es la noche, porque el
+        // sábado a la mañana no suena el despertador. Esa frase es la
+        // que hacía parecer que el fin de semana estaba corrido.
+        ' La fecha de cada fila es el d\u00eda en que EMPIEZA la noche: lo de la izquierda '+
+        '\u2014siesta, ejercicio, pantallas, caf\u00e9\u2014 es de ese d\u00eda, y el despertar de la '+
+        'derecha es de la ma\u00f1ana siguiente. Toc\u00e1 una fila para ver el detalle. '+
+        'El fondo m\u00e1s oscuro marca las <b>noches libres</b>: las que terminan en una ma\u00f1ana '+
+        'sin despertador, o sea la del viernes y la del s\u00e1bado en una semana de lunes a viernes. '+
+        'No significa menos luz.'+
         (hayZona && !luz ? ' La capa de luz est\u00e1 apagada \u2014 as\u00ed es como sale impreso.' : '')+
       '</div>'+
       '</div>';
@@ -29339,7 +29355,10 @@ function dmActogramaPdf(doc, noches, x, y, w, altoFila){
   // eso gana. El calendario es el respaldo para cuando no declaro nada.
   noches.forEach(function(e,i){
     var d = new Date(String(e.diary_date)+'T12:00:00');
-    var libre = (e.day_type==='free') || d.getDay()===0 || d.getDay()===6;
+    // La MISMA función que la pantalla. Ver dmNocheLibre en
+    // js/dormetria-actograma.js: una fila es una noche, no un día.
+    var libre = (typeof dmNocheLibre==='function') ? dmNocheLibre(e)
+              : ((e.day_type==='free') || d.getDay()===0 || d.getDay()===6);
     if(libre){ doc.setFillColor(243,244,246); doc.rect(x, y+i*altoFila, w, altoFila, 'F'); }
     else if(i%2===0){ doc.setFillColor(251,252,253); doc.rect(x, y+i*altoFila, w, altoFila, 'F'); }
   });

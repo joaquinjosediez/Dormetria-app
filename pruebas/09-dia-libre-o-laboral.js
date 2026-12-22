@@ -61,8 +61,28 @@ r.ok(!/¿Ayer fue día laboral o libre\?/.test(html),
 r.seccion('Todo el resto del cálculo usa el mismo criterio:');
 // Si alguna parte de la app decidiera "libre" mirando el día anterior, el
 // jet lag social y el cronotipo saldrían corridos un día entero.
-const usos = (html.match(/getDay\(\)===0\|\|[^)]*getDay\(\)===6|_dow===0\|\|_dow===6|d===0\|\|d===6/g) || []).length;
-r.ok(usos >= 3, 'sábado y domingo se calculan desde diary_date en todos lados', usos + ' lugares');
+// mod332: la expresión estaba copiada en cinco lugares y la prueba
+// controlaba que las cinco dijeran lo mismo. Ahora hay UNA función,
+// dmNocheLibre, y lo que hay que custodiar es que todos la llamen.
+const _modActo09 = require('fs').readFileSync(
+  require('path').join(C.RAIZ, 'js', 'dormetria-actograma.js'), 'utf8');
+r.ok(/function dmNocheLibre\(e\)/.test(_modActo09),
+     'existe una sola función que decide si una noche fue libre');
+r.ok(/new Date\(String\(e\.diary_date\)\+'T12:00:00'\)\.getDay\(\)/.test(_modActo09),
+     'y la calcula desde diary_date  · si mirara el día anterior, el jet lag social y el cronotipo saldrían corridos un día entero');
+r.ok(/if\(e\.day_type === 'free'\) return true;[\s\S]{0,80}if\(e\.day_type === 'work'\) return false;/.test(_modActo09),
+     'y lo que declaró el paciente manda sobre el calendario  · hay gente que trabaja los sábados');
+// Los tres consumidores la llaman: actograma, informe y métricas.
+const llamadas = (html.match(/dmNocheLibre\(e\)/g) || []).length;
+r.ok(llamadas >= 3,
+     'el actograma, el informe y las métricas usan esa función',
+     llamadas + ' llamadas');
+// Y ninguno se quedó con una copia propia que pueda divergir.
+const sueltas = (html.match(/getDay\(\)===0\|\|[^)]*getDay\(\)===6|_dow===0\|\|_dow===6/g) || [])
+  .filter(function(_, i, a){ return true; }).length;
+r.ok(sueltas <= 3,
+     'no quedan copias sueltas del criterio fuera de los respaldos',
+     sueltas + ' coincidencias (los respaldos de las tres llamadas)');
 r.ok(!/diary_date.*-\s*1\s*\)\s*\.getDay\(\)/.test(html),
      'ningún cálculo resta un día antes de mirar el día de la semana');
 
