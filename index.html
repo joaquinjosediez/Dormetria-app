@@ -32,7 +32,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer crossorigin="anonymous" onerror="window._chartFailed=true"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js" defer crossorigin="anonymous" onerror="console.warn('chartjs-adapter no cargó')"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3/dist/chartjs-plugin-annotation.min.js" defer crossorigin="anonymous"></script>
-<link rel="stylesheet" href="css/styles.css?v=mod333-3dea11bc">
+<link rel="stylesheet" href="css/styles.css?v=mod334-fb1f65f2">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -1397,15 +1397,15 @@
 
 <!-- Modularización (paso 1): helpers de métricas de sueño en archivo aparte.
      Debe cargar ANTES del script principal para que sus funciones existan. -->
-<script src="js/dormetria-sleep-metrics.js?v=mod333-e49c20eb"></script>
-<script src="js/dormetria-motor-orientacion.js?v=mod333-b71206d1"></script>
-<script src="js/dormetria-summary-nuevo.js?v=mod333-e82cc1d4"></script>
-<script src="js/dormetria-render-resumen.js?v=mod333-6d21577d"></script>
-<script src="js/dormetria-tcci.js?v=mod333-a72b2624"></script>
-<script src="js/dormetria-tabla-orden.js?v=mod333-634bff20"></script>
-<script src="js/dormetria-motor-sugerencias.js?v=mod333-f660c354"></script>
-<script src="js/dormetria-ubicacion.js?v=mod333-4b60629c"></script>
-<script src="js/dormetria-actograma.js?v=mod333-ffd0fc9a"></script>
+<script src="js/dormetria-sleep-metrics.js?v=mod334-e49c20eb"></script>
+<script src="js/dormetria-motor-orientacion.js?v=mod334-b71206d1"></script>
+<script src="js/dormetria-summary-nuevo.js?v=mod334-e82cc1d4"></script>
+<script src="js/dormetria-render-resumen.js?v=mod334-6d21577d"></script>
+<script src="js/dormetria-tcci.js?v=mod334-a62d0e1c"></script>
+<script src="js/dormetria-tabla-orden.js?v=mod334-634bff20"></script>
+<script src="js/dormetria-motor-sugerencias.js?v=mod334-f660c354"></script>
+<script src="js/dormetria-ubicacion.js?v=mod334-4b60629c"></script>
+<script src="js/dormetria-actograma.js?v=mod334-07d48c24"></script>
 <script>
 
 // Detect file:// protocol - CDN scripts won't load, show helpful message
@@ -1424,7 +1424,7 @@ if(window.location.protocol === 'file:'){
 
 // v20260520-final
 const SU='https://sojvsbwpqdwjuvezdhby.supabase.co';
-const APP_VERSION='mod333';
+const APP_VERSION='mod334';
 
 // ─── PWA: registro del service worker e instalación ───
 // ─── PUSH TERCIARIZADO (OneSignal) ────────────────────────────────────────
@@ -8955,6 +8955,62 @@ function dmContarNota(el){
 }
 window.dmContarNota = dmContarNota;
 
+// ── Minutos de 5 en 5 ───────────────────────────────────────────
+//
+// La latencia se elegía por RANGOS ("15–30 min") y se guardaba el
+// punto medio: 22 min. Eso no es lo que la persona contestó, y una
+// ventana de restricción de sueño se calcula sobre esos minutos.
+// Los despertares y las pantallas se cargaban a mano, donde entra
+// cualquier cosa.
+//
+// De 5 en 5 es el compromiso: nadie sabe su latencia al minuto, pero
+// "25" es un dato y "15–30" es un intervalo que después hay que
+// inventar cómo promediar.
+function dmOpcionesMin(hasta, paso, sel){
+  var h = '<option value=""></option>';
+  for(var m = 0; m <= hasta; m += (paso||5)){
+    var txt = m < 60 ? (m + ' min')
+            : (Math.floor(m/60) + ' h' + (m%60 ? ' ' + (m%60) + ' min' : ''));
+    h += '<option value="'+m+'"'+(String(sel)===String(m)?' selected':'')+'>'+txt+'</option>';
+  }
+  return h;
+}
+window.dmOpcionesMin = dmOpcionesMin;
+
+// ── Un despertar tiene que caer DENTRO de la noche ──────────────
+//
+// El control de AM/PM que ya existe mira la noche entera (más de 14 h
+// en la cama = casi seguro un p.m. por un a.m.). Lo que no miraba es
+// la hora de cada despertar.
+//
+// Caso real: una paciente con fase retrasada se acuesta 04:00 y se
+// levanta 13:30, y anota despertares a las 10:30 y 12:05. Esos están
+// bien. Pero con ese mismo formulario, un despertar anotado a las
+// 22:00 —a.m. por p.m.— cae fuera de la noche y nadie se entera: no
+// suma al tiempo despierto, no aparece donde debería, y el recuento
+// de fragmentación queda mal. Se pregunta antes de guardar, que es
+// cuando la persona todavía se acuerda.
+//
+// No se corrige sola: no sabemos qué quiso poner.
+function dmDespertaresFuera(cama, desp, lista){
+  var m = function(v){
+    if(!v) return null;
+    var p = String(v).slice(0,5).split(':');
+    var h = parseInt(p[0],10), mm = parseInt(p[1],10);
+    return (isNaN(h)||isNaN(mm)) ? null : h*60+mm;
+  };
+  var c = m(cama), d = m(desp);
+  if(c == null || d == null || !Array.isArray(lista)) return [];
+  var fin = d; if(fin <= c) fin += 1440;
+  return lista.filter(function(a){
+    var t = m(a && a.time);
+    if(t == null) return false;
+    if(t < c) t += 1440;
+    return t > fin;          // quedó después del despertar final
+  }).map(function(a){ return String(a.time).slice(0,5); });
+}
+window.dmDespertaresFuera = dmDespertaresFuera;
+
 // ── Cuando ya leyó todo, la tarjeta estorba ────────────────────────
 // Un recuadro que dice "todos leídos ✓" ocupa el mismo lugar que
 // cuando había algo para hacer, y no hay nada que hacer. Se guarda el
@@ -15751,7 +15807,26 @@ async function showDiaryTab_(tab){
 
 // DIARY HELPERS (global state)
 let caffItems=[];let alcItems=[];let awakeningList=[];let napList=[];let hasAwakenings=null;let hasNap=null;
-function resetDiaryHelpers(){caffItems=[];alcItems=[];awakeningList=[];napList=[];hasAwakenings=null;hasNap=null;_medModalMeds=[];_periodActive=false;}
+function resetDiaryHelpers(){caffItems=[];alcItems=[];awakeningList=[];napList=[];hasAwakenings=null;hasNap=null;_medModalMeds=[];_periodActive=false;dmLlenarMinutos();}
+// Los desplegables de minutos se arman por JS y no a mano en el HTML:
+// escritos a mano son tres listas de 20 a 37 opciones que hay que
+// mantener sincronizadas, y la primera vez que una cambie van a dejar
+// de coincidir.
+function dmLlenarMinutos(){
+  try{
+    var lat = document.getElementById('d-latency');
+    if(lat && lat.tagName === 'SELECT' && !lat.options.length){
+      lat.innerHTML = dmOpcionesMin(180, 5) +
+        '<option value="240">3 h o m\u00e1s</option>' +
+        '<option value="-1">No me dorm\u00ed en toda la noche</option>';
+    }
+    var scr = document.getElementById('d-screen');
+    if(scr && scr.tagName === 'SELECT' && !scr.options.length){
+      scr.innerHTML = '<option value="0">Nada</option>' + dmOpcionesMin(180, 5).replace('<option value=""></option>','');
+    }
+  }catch(e){ console.warn('[minutos]', (e&&e.message)||e); }
+}
+window.dmLlenarMinutos = dmLlenarMinutos;
 // Redibuja el bloque de variables personalizadas al abrir un registro nuevo.
 function dmPintarVarsSlot(){
   try{
@@ -15878,7 +15953,7 @@ function renderAwakenings(){
           <input class="dm-inp" type="time" value="${a.time}" oninput="updateAwakening(${i},'time',this.value)"></div>
         <div class="dm-despertar-campo">
           <label class="dm-despertar-lbl">Cuánto duró</label>
-          <input class="dm-inp" type="number" min="1" max="120" value="${a.duration}" placeholder="minutos" oninput="updateAwakening(${i},'duration',this.value)"></div>
+          <select class="dm-inp" onchange="updateAwakening(${i},'duration',this.value)">${dmOpcionesMin(180, 5, a.duration)}</select></div>
       </div>
       <button class="dm-despertar-x" onclick="removeAwakening(${i})" aria-label="Quitar">✕</button>
     </div>`).join('');
@@ -16402,7 +16477,10 @@ function showDiaryNew(editandoId){
       <label class="dm-lbl">¿Cuánto tardaste en dormirte?</label>
       <div class="dm-ayuda">Desde que apagaste la luz con intención de dormir.</div>
       <details class="dm-ej"><summary>¿Necesitás ayuda para completar esto?</summary><div class="dm-ej-cuerpo">Contá desde el momento en que <b>empezaste a intentar dormirte</b>, no desde que te metiste en la cama. Si te acostaste 23:00, leíste hasta 23:30 y te dormiste 23:50, acá van <b>20 minutos</b>.<br><br>No mires el reloj para calcularlo: tu mejor estimación alcanza, y mirar la hora de noche activa y empeora el sueño.</div></details>
-      <select class="dm-inp" id="d-latency" onchange="dmTogglearSinDormir()"><option value=""></option> <option value="3">&lt;5 min</option> <option value="10">5–15 min</option> <option value="22">15–30 min</option> <option value="45">30–60 min</option> <option value="90">1–2 hs</option> <option value="150">&gt;2 hs</option> <option value="-1">No me dormí en toda la noche</option></select>
+      <!-- De 5 en 5, no por rangos. El rango "15–30 min" se guardaba
+           como 22, que no es lo que nadie contestó, y la ventana de
+           restricción de sueño se calcula sobre esos minutos. -->
+      <select class="dm-inp" id="d-latency" onchange="dmTogglearSinDormir()"></select>
     </div>
     <div class="dm-campo" id="dm-campo-alcohol">
       <label class="dm-lbl">Antes de acostarte, ¿tomaste alcohol?</label>
@@ -16555,7 +16633,7 @@ function showDiaryNew(editandoId){
     <div class="dm-campo">
       <label class="dm-lbl">Pantallas antes de dormir</label>
       <div class="dm-ayuda">Desde que te metiste en la cama hasta que apagaste.</div>
-      <input class="dm-inp" type="number" id="d-screen" min="0" value="0" placeholder="minutos">
+      <select class="dm-inp" id="d-screen"></select>
     </div>
 
     <div class="dm-campo">
@@ -16918,6 +16996,19 @@ async function saveDiary(){
         '¿Seguro que fue a las '+wake+' y no a las '+_alt+'?\n\n'+
         'Aceptar = lo dejo como esta.  Cancelar = vuelvo a corregirlo.');
       if(!ok){ const _w=document.getElementById('d-wake'); if(_w) _w.focus(); return; }
+    }
+  }
+  // Despertares que quedaron fuera de la noche. Ver dmDespertaresFuera.
+  if(!_sinDormir && bed && wake && typeof dmDespertaresFuera==='function'){
+    const _fuera = dmDespertaresFuera(bed, wake, awakeningList);
+    if(_fuera.length){
+      const ok2 = confirm(
+        'Anotaste que dormiste de '+bed.slice(0,5)+' a '+wake.slice(0,5)+', '+
+        'pero '+(_fuera.length===1?'un despertar quedó':'estos despertares quedaron')+
+        ' fuera de ese horario: '+_fuera.join(', ')+'.\n\n'+
+        'Fijate si se coló un a.m. por un p.m.\n\n'+
+        'Aceptar = lo dejo como está.  Cancelar = vuelvo a corregirlo.');
+      if(!ok2) return;
     }
   }
   // -1 es el codigo de "no me dormi": no es una latencia, es la ausencia de
@@ -17647,6 +17738,23 @@ function dmActoFilaDr(i, ev){
   }catch(_){}
 })();
 
+// Ancho completo del actograma en el panel. Mueve la tarjeta a una
+// fila propia de la grilla y la redibuja: el alto de cada fila se
+// calculó contra el ancho anterior, así que sin redibujar las barras
+// quedarían del alto viejo.
+function dmActoAnchoToggle(){
+  try{
+    window._dmActoAncho = !window._dmActoAncho;
+    var cont = document.getElementById('dr-acto-nuevo');
+    var card = cont && cont.closest ? cont.closest('.dm-card') : null;
+    if(card) card.classList.toggle('dm-acto-ancho', !!window._dmActoAncho);
+    setTimeout(function(){
+      try{ if(window._dmActoNochesDr) dmActoPreview(window._dmActoNochesDr, 'dr-acto-nuevo', S.viewData); }catch(_){}
+    }, 60);
+  }catch(e){ console.warn('[acto ancho]', (e&&e.message)||e); }
+}
+window.dmActoAnchoToggle = dmActoAnchoToggle;
+
 window.dmActoFilaPat = dmActoFilaPat;
 window.dmActoFilaDr  = dmActoFilaDr;
 
@@ -17746,6 +17854,20 @@ function dmActoPreview(noches, idDestino, persona){
       : 'Cada fila arranca al mediod\u00eda de ese d\u00eda y llega hasta las '+
         ((12+_horasEje)%24)+':00 del siguiente \u2014 el eje se estir\u00f3 para que no quede ninguna noche cortada.';
 
+    // ── Agrandar: el actograma a todo el ancho de la pestaña ─────
+    //
+    // En el panel el actograma vive en media pantalla, que alcanza para
+    // mirarlo y no para leerlo noche por noche. El botón le da el ancho
+    // completo sin sacarlo de su lugar —no abre un modal— así que lo
+    // que se estaba leyendo al lado sigue ahí abajo.
+    var _ampliado = (idDestino === 'dr-acto-nuevo') && !!window._dmActoAncho;
+    var botonAncho = (idDestino === 'dr-acto-nuevo')
+      ? '<button onclick="dmActoAnchoToggle()" style="border:1px solid rgba(0,0,0,.16);'+
+        'background:'+(_ampliado?'#1a4a3a':'#fff')+';color:'+(_ampliado?'#fff':'#444')+';'+
+        'border-radius:20px;padding:4px 11px;font-size:11px;font-weight:600;cursor:pointer;'+
+        'white-space:nowrap">'+(_ampliado?'\u2927 Achicar':'\u2928 Ancho completo')+'</button>'
+      : '';
+
     var boton = hayZona
       ? '<button onclick="dmActoLuzToggle()" style="border:1px solid rgba(0,0,0,.16);'+
         'background:'+(luz?'#1a4a3a':'#fff')+';color:'+(luz?'#fff':'#444')+';border-radius:20px;'+
@@ -17755,11 +17877,11 @@ function dmActoPreview(noches, idDestino, persona){
 
     el.innerHTML =
       '<div style="border:1px solid rgba(0,0,0,.08);border-radius:12px;overflow:hidden;background:#fff">'+
-      (hayZona
+      ((hayZona || botonAncho)
         ? '<div style="background:rgba(200,169,110,.12);padding:7px 11px;font-size:11.5px;'+
           'color:#7a5c22;display:flex;align-items:center;gap:9px;justify-content:space-between;flex-wrap:wrap">'+
-          '<span>'+escHtml(zona.nombre)+(precision?' \u00b7 '+escHtml(precision.texto||''):'')+'</span>'+
-          boton+
+          '<span>'+(hayZona ? escHtml(zona.nombre)+(precision?' \u00b7 '+escHtml(precision.texto||''):'') : '')+'</span>'+
+          '<span style="display:flex;gap:7px;flex-wrap:wrap">'+boton+botonAncho+'</span>'+
           '</div>'
         : '')+
       // ── Solo el DIBUJO scrollea ──────────────────────────────────
@@ -17816,6 +17938,11 @@ function dmActoPreview(noches, idDestino, persona){
         _refLinea('#15803d','#7EE8A4','Promedio de acostarse')+
         _refLinea('#b45309','#FBBF60','Promedio de levantarse')+
         _ref('rgba(21,128,61,.22)','Franja: \u00b11 desv\u00edo alrededor de cada promedio')+
+        // La nota es lo único del diario que el paciente escribe con
+        // sus palabras. Sin marca no hay forma de saber qué fila tocar.
+        '<span style="display:inline-flex;align-items:center;gap:5px">'+
+          '<i style="display:inline-block;width:9px;height:9px;border-radius:50%;'+
+          'flex-shrink:0;background:#C8A96E"></i>Escribi\u00f3 un comentario esa noche</span>'+
       '</div>'+
       '<div style="padding:0 11px 11px;font-size:10.5px;line-height:1.5;color:#6b7280">'+
         _ejeTxt+
@@ -29284,7 +29411,7 @@ window.dmLogoPdf = dmLogoPdf;
 // es el mediodía del día ANTERIOR a diary_date, porque diary_date es la
 // fecha de DESPERTAR. Con 24 h de ancho y ese origen, la medianoche queda
 // exactamente al centro — acá sí, porque el eje es fijo.
-function dmActogramaPdf(doc, noches, x, y, w, altoFila){
+function dmActogramaPdf(doc, noches, x, y, w, altoFila, zona){
   var MIN = 24*60;
   // La paleta y el aclarado vienen del modulo del actograma. jsPDF no
   // dibuja SVG, asi que el trazo no puede compartirse; lo que SI tiene
@@ -29362,14 +29489,55 @@ function dmActogramaPdf(doc, noches, x, y, w, altoFila){
     else if(i%2===0){ doc.setFillColor(251,252,253); doc.rect(x, y+i*altoFila, w, altoFila, 'F'); }
   });
 
-  // Rejilla cada 3 h con las horas escritas.
+  // ── La capa de luz, si se pidió ─────────────────────────────────
+  //
+  // Mismo fondo que en pantalla: día, crepúsculo civil y noche,
+  // calculados con el mismo dmSol para la provincia del paciente. En
+  // el PDF se pinta ANTES de la rejilla y de las barras.
+  //
+  // Por defecto el informe va en versión clara —fondo blanco, se
+  // imprime sin gastar tinta ni tapar las barras— y esto se enciende
+  // solo si quien genera el informe lo pide.
+  if(zona && typeof dmSol === 'function'){
+    try{
+      var _paso = Math.max(4, Math.round(w/90));   // franjas verticales
+      noches.forEach(function(e, i){
+        var s = dmSol(e.diary_date, zona.lat, zona.lon, zona.tz);
+        if(!s) return;
+        var fy = y + i*altoFila;
+        var esNoche = function(min){
+          // min son minutos de reloj. Noche = entre el fin del
+          // crepúsculo civil de la tarde y el comienzo del de la mañana.
+          var c1 = s.civil1 != null ? s.civil1 : s.puesta;
+          var c0 = s.civil0 != null ? s.civil0 : s.salida;
+          return (min >= c1) || (min <= c0);
+        };
+        var esCrep = function(min){
+          return (min > s.puesta && min < (s.civil1 != null ? s.civil1 : s.puesta)) ||
+                 (min > (s.civil0 != null ? s.civil0 : s.salida) && min < s.salida);
+        };
+        for(var px0 = 0; px0 < w; px0 += 0.9){
+          var min = ((px0/w)*1440 + 720) % 1440;
+          if(esNoche(min))      doc.setFillColor(222,228,240);
+          else if(esCrep(min))  doc.setFillColor(250,240,214);
+          else                  doc.setFillColor(238,246,253);
+          doc.rect(x + px0, fy, 1.0, altoFila, 'F');
+        }
+      });
+    }catch(_luzErr){ console.warn('[informe luz]', (_luzErr&&_luzErr.message)||_luzErr); }
+  }
+
+  // Rejilla cada 2 h con las horas escritas ARRIBA Y ABAJO. Igual que
+  // en pantalla: con treinta noches, el rotulo de arriba queda lejos
+  // del final del dibujo y hay que ir a buscarlo con el dedo.
   doc.setDrawColor(226,232,240); doc.setLineWidth(0.15);
-  doc.setFont('helvetica','normal'); doc.setFontSize(5.6); doc.setTextColor(150,158,166);
-  for(var h3 = 0; h3 <= 24; h3 += 3){
+  doc.setFont('helvetica','normal'); doc.setFontSize(5.4); doc.setTextColor(150,158,166);
+  for(var h3 = 0; h3 <= 24; h3 += 2){
     var xx = x + (h3/24)*w;
     doc.line(xx, y, xx, y + alto);
     var hora = String((12 + h3) % 24); if(hora.length<2) hora = '0'+hora;
-    doc.text(hora, xx, y - 1.4, {align:'center'});
+    doc.text(hora, xx, y - 1.4,       {align:'center'});
+    doc.text(hora, xx, y + alto + 2.6, {align:'center'});
   }
   doc.setDrawColor(148,163,184); doc.setLineWidth(0.3);
   doc.line(x + w/2, y, x + w/2, y + alto);   // medianoche
@@ -29704,6 +29872,74 @@ window.dmOrientacionInforme = dmOrientacionInforme;
 // consulta dos papeles que no decian lo mismo. Es el mismo patron que la
 // fragmentacion calculada en cuatro lugares, en el documento que sale de
 // la app hacia afuera.
+// ── Qué informe querés ──────────────────────────────────────────
+//
+// Dos decisiones que antes estaban tomadas de antemano y que no
+// siempre coinciden con para qué se pide el informe:
+//
+//   · ALCANCE. Treinta noches es lo que se mira en una consulta. Para
+//     derivar a un centro de sueño, o para mostrar un patrón que lleva
+//     meses, hacen falta todas.
+//   · CAPA DE LUZ. El fondo día/noche hace visible la relación entre
+//     el sueño y la luz disponible, y gasta tinta y tapa un poco las
+//     barras. Para imprimir y anotar encima, mejor la clásica.
+//
+// Se pregunta una vez, antes de generar. Devuelve null si se cancela.
+function dmPreguntarOpcionesInforme(u){
+  return new Promise(function(resolve){
+    try{
+      var hayZona = (typeof dmHayCapaDeLuz === 'function') && dmHayCapaDeLuz(u);
+      var capa = document.createElement('div');
+      capa.id = 'dm-opc-informe';
+      capa.style.cssText = 'position:fixed;inset:0;background:rgba(15,40,32,.72);z-index:10006;'+
+        'display:flex;align-items:center;justify-content:center;padding:18px';
+      var op = function(nombre, valor, txt, sub, marcado){
+        return '<label style="display:flex;gap:9px;align-items:flex-start;padding:9px 10px;'+
+          'border:1px solid #e2e0da;border-radius:10px;margin-bottom:7px;cursor:pointer">'+
+          '<input type="radio" name="'+nombre+'" value="'+valor+'"'+(marcado?' checked':'')+
+          ' style="margin-top:2px;flex-shrink:0">'+
+          '<span><b style="color:#10231c;font-size:13.5px">'+txt+'</b>'+
+          '<div style="color:#5c6b63;font-size:11.5px;line-height:1.45;margin-top:2px">'+sub+'</div>'+
+          '</span></label>';
+      };
+      capa.innerHTML =
+        '<div style="background:#fff;border-radius:16px;max-width:400px;width:100%;padding:18px 18px 14px;'+
+        'max-height:88vh;overflow-y:auto">'+
+        '<div style="font-size:16px;font-weight:700;color:#0F2820;margin-bottom:12px">Antes de generar el informe</div>'+
+        '<div style="font-size:10.5px;color:#5c6b63;letter-spacing:.07em;font-weight:700;margin-bottom:6px">QU\u00c9 NOCHES</div>'+
+        op('dmAlc','30','Las \u00faltimas 30 noches','Lo que se mira en una consulta. El informe dice de cu\u00e1ndo a cu\u00e1ndo.',true)+
+        op('dmAlc','todo','Todo el historial','Para derivar, o para mostrar un patr\u00f3n que lleva meses. El informe se alarga.',false)+
+        '<div style="font-size:10.5px;color:#5c6b63;letter-spacing:.07em;font-weight:700;margin:12px 0 6px">C\u00d3MO SE DIBUJA EL ACTOGRAMA</div>'+
+        op('dmLuz','0','Cl\u00e1sico','Fondo blanco. Se imprime sin gastar tinta y se puede anotar encima.',true)+
+        (hayZona
+          ? op('dmLuz','1','Con luz y oscuridad','Pinta el amanecer y el atardecer reales detr\u00e1s de cada noche. Hace visible la relaci\u00f3n entre el sue\u00f1o y la luz disponible.',false)
+          : '<div style="font-size:11.5px;color:#8a8a94;line-height:1.5;padding:9px 10px;'+
+            'border:1px dashed #e2e0da;border-radius:10px">La versi\u00f3n con luz y oscuridad necesita la '+
+            'provincia del paciente, que todav\u00eda no est\u00e1 cargada.</div>')+
+        '<div style="display:flex;gap:8px;margin-top:14px">'+
+        '<button id="dm-opc-cancel" style="flex:1;padding:11px;border:1px solid #d9d6cf;border-radius:10px;'+
+        'background:#fff;color:#5c6b63;font-size:13px;cursor:pointer;font-family:inherit">Cancelar</button>'+
+        '<button id="dm-opc-ok" style="flex:2;padding:11px;border:none;border-radius:10px;background:#1a4a3a;'+
+        'color:#fff;font-size:13.5px;font-weight:700;cursor:pointer;font-family:inherit">Generar PDF</button>'+
+        '</div></div>';
+      document.body.appendChild(capa);
+      var cerrar = function(v){ try{ capa.remove(); }catch(_){} resolve(v); };
+      capa.querySelector('#dm-opc-cancel').onclick = function(){ cerrar(null); };
+      capa.querySelector('#dm-opc-ok').onclick = function(){
+        var g = function(n){ var el = capa.querySelector('input[name="'+n+'"]:checked'); return el ? el.value : null; };
+        cerrar({ alcance: g('dmAlc') === 'todo' ? 'todo' : '30', luz: g('dmLuz') === '1' });
+      };
+      capa.onclick = function(ev){ if(ev.target === capa) cerrar(null); };
+    }catch(e){
+      // Si el di\u00e1logo falla, el informe se genera como siempre: el
+      // bot\u00f3n no puede quedar muerto por un problema de una pregunta.
+      console.warn('[opciones informe]', (e&&e.message)||e);
+      resolve({ alcance:'30', luz:false });
+    }
+  });
+}
+window.dmPreguntarOpcionesInforme = dmPreguntarOpcionesInforme;
+
 async function exportInformeParaProfesional(modo, sujeto){
   // 'breve' es el informe gratuito: lo que un profesional necesita para
   // orientarse en una hoja. El completo, con todas las escalas y todas las
@@ -29717,10 +29953,20 @@ async function exportInformeParaProfesional(modo, sujeto){
       toast(sujeto ? 'Abrí primero la ficha de un paciente' : 'Iniciá sesión primero');
       return;
     }
+    // Se pregunta ANTES de generar, una sola vez. Si ya vinieron
+    // opciones (por ejemplo de una llamada automática), no se pregunta.
+    if(!(sujeto && sujeto.opciones)){
+      const _opc = await dmPreguntarOpcionesInforme(u);
+      if(!_opc) return;                       // canceló
+      sujeto = Object.assign({}, sujeto || {}, { opciones:_opc });
+    }
     toast('Generando informe…');
 
+    // El límite depende del alcance: con 90 no alcanza para "todo el
+    // historial" de alguien que registra hace medio año.
+    const _lim = ((sujeto.opciones||{}).alcance === 'todo') ? 400 : 90;
     const diary = await db.get('sleep_diary?patient_email=eq.'+encodeURIComponent(u.email)+
-      '&order=diary_date.desc&limit=90&select=*').catch(()=>[]);
+      '&order=diary_date.desc&limit='+_lim+'&select=*').catch(()=>[]);
     const recs  = (sujeto && sujeto.recs && sujeto.recs.length)
       ? sujeto.recs
       : await db.get('evaluations?patient_email=eq.'+encodeURIComponent(u.email)+
@@ -29735,9 +29981,13 @@ async function exportInformeParaProfesional(modo, sujeto){
     // Ahora se toman las 30 más recientes, haya baches o no, y el informe
     // DICE de cuándo a cuándo y con cuánta cobertura. Un bache declarado
     // no invalida nada; un bache escondido sí.
-    const d30=(diary||[]).slice()
-      .sort(function(a,b){ return String(b.diary_date).localeCompare(String(a.diary_date)); })
-      .slice(0,30);
+    // El recorte: las 30 más recientes, o todas, según lo que haya
+    // elegido quien genera el informe (ver dmPreguntarOpcionesInforme).
+    const _opcInf = (sujeto && sujeto.opciones) || {};
+    const _todasLasNoches = (_opcInf.alcance === 'todo');
+    const _ordenadas = (diary||[]).slice()
+      .sort(function(a,b){ return String(b.diary_date).localeCompare(String(a.diary_date)); });
+    const d30 = _todasLasNoches ? _ordenadas : _ordenadas.slice(0,30);
     let _rango=null;
     try{
       if(d30.length){
@@ -29995,8 +30245,12 @@ async function exportInformeParaProfesional(modo, sujeto){
         doc.setFont('helvetica','normal'); doc.setFontSize(7.4); doc.setTextColor(100,110,120);
         doc.text('Cada fila es una noche, de mediodía a mediodía. La barra es el tiempo en cama declarado; '+
                  'la línea del centro es la medianoche.', mg, y); y += 5.5;
-        const _prom = dmActogramaPdf(doc, _noches, mg+22, y, W - mg*2 - 24, _AF);
-        y += _noches.length*_AF + 4;
+        const _prom = dmActogramaPdf(doc, _noches, mg+22, y, W - mg*2 - 24, _AF,
+          // La capa de luz solo si se pidió Y si hay provincia cargada:
+          // sin provincia no hay amanecer que calcular, y dibujar uno
+          // inventado en un informe clínico es el error caro.
+          (_opcInf.luz && typeof dmZona === 'function') ? dmZona(u.provincia) : null);
+        y += _noches.length*_AF + 6.6;   // + los rótulos de hora de abajo
         // Referencias. Sin esto el dibujo tiene seis colores y tres
         // formas y nadie sabe cual es cual: un grafico que necesita que
         // se lo expliquen aparte no sirve en una consulta de 15 minutos.
@@ -32760,7 +33014,53 @@ function computeSleepWindow(entries, anchorWake){
   // temprano habitual), NO el promedio.
   const ord=wakeMins.slice().sort((a,b)=>a-b);
   const p25=ord[Math.max(0, Math.floor(ord.length*0.25)-0)] ?? ord[0];
-  const anchorSug=Math.round(p25);
+  // ── FASE RETRASADA: no anclar al desorden ───────────────────────
+  //
+  // El ancla por defecto es el despertar habitual más temprano de la
+  // persona. En un insomnio común eso es un punto de partida honesto.
+  // En una FASE RETRASADA es el problema: una paciente que se acuesta
+  // 04:15 y se levanta 14:38 recibía una ventana de 06:30 a 13:30, o
+  // sea dos horas MÁS tarde de lo que ya se acostaba. La restricción
+  // de tiempo en cama, anclada a la fase actual, la consolida.
+  //
+  // El punto medio del sueño es la medida estándar de fase (MCTQ). Se
+  // usa 06:00 como corte: un vespertino común duerme 01:00–09:00 y
+  // tiene punto medio 05:00, así que no entra; Marina tiene 09:30.
+  // Por encima de las 12:00 no se marca: eso es un trabajador nocturno
+  // y es otra cosa.
+  //
+  // Cuando hay fase retrasada el ancla se ADELANTA 30 min respecto del
+  // despertar actual, con tope en el objetivo. No hace falta guardar
+  // en qué semana va: el adelanto se mide contra el despertar REAL de
+  // cada semana, así que si la persona cumple la ventana avanza otros
+  // 30 min, y si no cumple se queda donde está. No puede desbocarse.
+  const _midCirc = (function(){
+    var sx=0, sy=0, n=0;
+    last.forEach(function(e){
+      var p1=e.bedtime.split(':').map(Number), p2=e.wake_time.split(':').map(Number);
+      var b=p1[0]*60+p1[1], w=p2[0]*60+p2[1];
+      if(w<=b) w+=1440;
+      var mid=((b+w)/2)%1440;
+      var a=(mid/1440)*2*Math.PI; sx+=Math.cos(a); sy+=Math.sin(a); n++;
+    });
+    if(!n) return null;
+    var ang=Math.atan2(sy/n, sx/n); if(ang<0) ang+=2*Math.PI;
+    return Math.round(ang/(2*Math.PI)*1440)%1440;
+  })();
+  const FASE_CORTE = 6*60, FASE_TOPE = 12*60;
+  const faseRetrasada = (_midCirc!=null && _midCirc>=FASE_CORTE && _midCirc<FASE_TOPE);
+  // Objetivo por defecto: despertar 08:00. El profesional lo cambia
+  // con el ancla, que sigue mandando sobre todo esto.
+  const faseObjetivo = 8*60;
+  const PASO_ADELANTO = 30;
+  let anchorSug=Math.round(p25);
+  let adelanto=0;
+  if(faseRetrasada){
+    const propuesto = anchorSug - PASO_ADELANTO;
+    // No pasarse del objetivo, y no adelantar si ya se llegó.
+    anchorSug = Math.max(faseObjetivo, propuesto);
+    adelanto = Math.round(p25) - anchorSug;
+  }
   const anchorUsed=(anchorWake!=null && !isNaN(anchorWake)) ? ((anchorWake%1440)+1440)%1440 : anchorSug;
   const anchorFixed=(anchorWake!=null && !isNaN(anchorWake));
   const avgWakeSD=Math.round(Math.sqrt(wakeMins.reduce((a,v)=>a+Math.pow(v-avgWake,2),0)/wakeMins.length));
@@ -32775,6 +33075,8 @@ function computeSleepWindow(entries, anchorWake){
   else titr={dir:'=', txt:'Buen punto de partida: sostené este horario una semana más antes de ampliarlo.'};
   return {n:last.length, avgTST, avgTIB, eff, windowMin, bedTarget,
           wakeTarget:anchorUsed, anchorFixed, anchorSug, avgWake:avgWake_legacy, avgWakeSD,
+          fase:{ retrasada:faseRetrasada, midSleep:_midCirc, objetivo:faseObjetivo,
+                 adelanto:adelanto, corte:FASE_CORTE, paso:PASO_ADELANTO },
           fmt, fmtDur, titr};
 }
 // ── El horario se fija por SEMANA, no por noche ─────────────────

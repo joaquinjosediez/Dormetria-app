@@ -193,12 +193,14 @@
     // de tipeo de un minuto en el diario— se lee como que dio la vuelta
     // al reloj y pinta 23 h 55 de "en cama despierto". Esa barra existía
     // en los datos de prueba y se veía como un día entero en la cama.
-    var tramo = function(a,b,tope){
-      var A = off(a), B = off(b);
+    // Con offsets ya resueltos: lo usa todo lo que tuvo que decidir a
+    // qué lado del mediodía cae (ver `ubicar`).
+    var tramoOff = function(A,B,tope){
       if(B <= A) B += MIN;
       if(tope && (B-A) > tope) return { x:0, w:0 };
       return { x: X0 + A/EJE*W, w: (Math.min(B,EJE)-A)/EJE*W, cortado: B > EJE };
     };
+    var tramo = function(a,b,tope){ return tramoOff(off(a), off(b), tope); };
 
     var defs = '', fondo = '', cuerpo = '';
     var alto = N.length*FY;
@@ -262,9 +264,9 @@
       var esPeriodo = (e.has_period === true) ||
                       /\uD83E\uDE78|Per[ií]odo/.test(String(e.notes||''));
       var pleno = esPeriodo ? P.per : P.sue;
-      var bar = function(a,b,f,extra,tope){
-        if(a == null || b == null) return;
-        var t = tramo(a,b,tope);
+      var barOff = function(A,B,f,extra,tope){
+        if(A == null || B == null) return;
+        var t = tramoOff(A,B,tope);
         if(t.w > 0.15) cuerpo += '<rect x="'+t.x.toFixed(1)+'" y="'+(y+OF).toFixed(1)+
           '" width="'+t.w.toFixed(1)+'" height="'+AL.toFixed(1)+'" fill="'+f+'" rx="1.2"'+(extra||'')+'/>';
         // Punta dentada contra el borde: la barra sigue más allá del
@@ -277,8 +279,43 @@
                     ' Z" fill="'+f+'"/>';
         }
       };
+      var bar = function(a,b,f,extra,tope){
+        if(a == null || b == null) return;
+        barOff(off(a), off(b), f, extra, tope);
+      };
+
+      // ── UBICAR UN EVENTO DENTRO DE LA NOCHE ──────────────────
+      //
+      // El eje va de mediodía a mediodía, así que una hora de reloj es
+      // AMBIGUA: las 12:05 pueden ser el principio de la fila o el
+      // final, 24 h después. Hasta acá cada evento se ubicaba por su
+      // hora sola, y para un horario normal eso alcanza: un despertar
+      // a las 03:00 solo puede ser el de la madrugada.
+      //
+      // En una fase retrasada deja de alcanzar. Una paciente que se
+      // acuesta 04:00 y se levanta 13:30 tenía despertares anotados a
+      // las 10:30 y las 12:05 —los dos adentro de su sueño— y el de
+      // las 12:05 se dibujaba contra el borde IZQUIERDO de la fila,
+      // o sea a mediodía del día anterior. Parecía que se despertaba
+      // de día, y lo que pasaba es que el dibujo no sabía a qué noche
+      // pertenecía ese despertar.
+      //
+      // Se elige la representación que cae dentro de la ventana de
+      // sueño. Si ninguna cae adentro, el evento está de verdad fuera
+      // y eso se devuelve, porque entonces hay algo que revisar.
+      var ubicar = function(t0, desdeOff, hastaOff){
+        if(t0 == null) return null;
+        var o = off(t0);
+        while(o < desdeOff) o += MIN;
+        return { off:o, dentro: o <= hastaOff };
+      };
+
       var cama = _min(e.bedtime), desp = _min(e.wake_time);
       var pie  = _min(e.get_up_time) != null ? _min(e.get_up_time) : desp;
+      // La ventana de sueño de ESTA fila, en offsets desde el mediodía.
+      var offCama = cama != null ? off(cama) : 0;
+      var offDesp = desp != null ? off(desp) : offCama;
+      if(offDesp <= offCama) offDesp += MIN;
       var lat  = parseInt(e.sleep_latency_mins,10) || 0;
       var pant = parseInt(e.screen_minutes,10) || 0;
       // Pantallas: blanco SOLO si hay capa de luz. El blanco dice "esto
@@ -325,12 +362,21 @@
           //
           // El contorno queda: marca que es un evento puntual y no la
           // cola continua de latencia.
-          var tw = tramo(t0, t0 + Math.max(6, Math.min(isNaN(dd)?10:dd, 240)), 245);
+          var u = ubicar(t0, offCama, offDesp);
+          if(!u) return;
+          var dur = Math.max(6, Math.min(isNaN(dd)?10:dd, 240));
+          var tw = tramoOff(u.off, u.off + dur, 245);
           if(tw.w > 0.15){
+            // Un despertar que no cae dentro de la ventana de sueño se
+            // dibuja igual, pero punteado: es un dato a revisar, no un
+            // dato a esconder. Suele ser una hora cargada AM por PM.
             cuerpo += '<rect x="'+tw.x.toFixed(1)+'" y="'+(y+OF).toFixed(1)+
               '" width="'+tw.w.toFixed(1)+'" height="'+AL.toFixed(1)+
-              '" fill="'+dmClaro(pleno, P.aclara)+'" stroke="'+dmOscuro(pleno, 12)+
-              '" stroke-width="'+f(0.45)+'" rx="'+f(0.8)+'"/>';
+              '" fill="'+dmClaro(pleno, P.aclara)+'" stroke="'+
+              (u.dentro ? dmOscuro(pleno, 12) : '#d97706')+
+              '" stroke-width="'+f(u.dentro ? 0.45 : 0.7)+'"'+
+              (u.dentro ? '' : ' stroke-dasharray="'+f(1.2)+' '+f(1)+'"')+
+              ' rx="'+f(0.8)+'"/>';
           }
         });
       }catch(_){}
@@ -357,6 +403,22 @@
       if(!hechas && ns != null && nd > 0) bar(ns, ns+Math.min(nd,300), P.sue, '', 305);
       var ef = _min(e.exercise_end), em = parseInt(e.exercise_mins,10);
       if(ef != null && em > 0) bar(ef - Math.min(em,240), ef, P.ejer, '', 245);
+      // ── Marca de comentario ──────────────────────────────────
+      //
+      // El actograma anterior lo tenía ("📝 Comentario de esa noche" en
+      // su referencia) y se perdió en el cambio. Importa: la nota es lo
+      // único del diario que el paciente escribe con sus palabras, y
+      // sin marca no hay forma de saber qué fila tocar para leerla.
+      //
+      // Va un punto dorado en el margen, no un emoji: los emojis en SVG
+      // se dibujan distinto en cada sistema y al tamaño de una fila de
+      // 15 px quedan ilegibles.
+      if(op.onFila && typeof window.dmLimpiarNota === 'function'
+         ? String(window.dmLimpiarNota(e.notes)||'').trim()
+         : (e.notes && String(e.notes).trim())){
+        cuerpo += '<circle cx="'+(X0 - 2.6*U).toFixed(1)+'" cy="'+(y + FY/2).toFixed(1)+
+                  '" r="'+f(2.1)+'" fill="#C8A96E"/>';
+      }
       cuerpo += '<line x1="'+X0+'" y1="'+(y+FY)+'" x2="'+(X0+W)+'" y2="'+(y+FY)+
                 '" stroke="#fff" stroke-width="'+f(0.6)+'" opacity="0.5"/>';
     });

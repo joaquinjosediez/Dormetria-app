@@ -780,6 +780,53 @@ const CBTI_PATIENT_CONTENT = {
   M6_4: 'Vamos a definir cuándo se considera que terminamos el tratamiento, y plan de seguimiento a 3-6 meses para sostener los logros.'
 };
 
+// ── Lo que hay que DECIR cuando hay fase retrasada ──────────────
+//
+// El motor ya no ancla la ventana al horario actual (ver
+// computeSleepWindow): la adelanta 30 min por semana hacia un
+// objetivo. Pero el horario solo no alcanza, por dos motivos:
+//
+//   · Sin luz por la mañana el adelanto no se sostiene. La ventana
+//     fija la conducta; lo que mueve el reloj es la luz.
+//   · [Seguro] La guía de la AASM de 2015 para trastornos
+//     intrínsecos del ritmo circadiano recomienda melatonina en
+//     horario para la fase retrasada en adultos, y juzgó insuficiente
+//     la evidencia para recomendar luz brillante o cronoterapia. Eso
+//     es una indicación médica y la app no la da.
+//
+// Así que se dicen las dos cosas, y se dice que lo hable con su
+// profesional. Un horario sin esto es media indicación.
+function dmTcciAvisoFase(sw, paraDoctor){
+  try{
+    if(!sw || !sw.fase || !sw.fase.retrasada) return '';
+    var f = sw.fase, fmt = sw.fmt;
+    return '<div style="background:rgba(200,169,110,.13);border:1px solid rgba(200,169,110,.42);'+
+      'border-radius:12px;padding:11px 13px;margin-bottom:12px;font-size:12.5px;line-height:1.55;'+
+      'color:rgba(244,239,229,.88)">'+
+      '<b style="color:#C8A96E">El horario est\u00e1 corrido hacia la madrugada.</b> '+
+      'El punto medio del sue\u00f1o cae a las '+fmt(f.midSleep)+'. '+
+      (f.adelanto > 0
+        ? 'Por eso esta ventana no se calcula sobre el horario actual sino '+f.adelanto+
+          ' minutos ANTES: la idea es correrlo de a poco hacia las '+fmt(f.objetivo)+
+          ', no acomodarse a la fase de ahora.'
+        : 'Ya se lleg\u00f3 al objetivo de las '+fmt(f.objetivo)+'.')+
+      '<div style="margin-top:7px"><b>Lo que hace que esto funcione:</b> luz natural '+
+      'apenas levantarse \u2014salir a la calle, aunque est\u00e9 nublado\u2014 y evitar la luz '+
+      'fuerte en las horas previas a acostarse. El horario ordena la conducta; lo que '+
+      'mueve el reloj es la luz.</div>'+
+      '<div style="margin-top:7px;font-size:11.5px;opacity:.9">'+
+      (paraDoctor
+        ? 'La gu\u00eda AASM 2015 para TSVFR recomienda melatonina en horario en adultos y '+
+          'juzg\u00f3 insuficiente la evidencia para luz brillante y cronoterapia. El motor '+
+          'adelanta '+f.paso+' min por semana contra el despertar REAL: si no hay adherencia, '+
+          'la ventana no avanza. El ancla manual pisa todo esto.'
+        : 'Habl\u00e1 este punto con tu profesional: cuando el horario est\u00e1 corrido as\u00ed, '+
+          'adem\u00e1s del horario suele hacer falta algo m\u00e1s, y eso lo indica un profesional.')+
+      '</div></div>';
+  }catch(e){ console.warn('[tcci fase]', (e&&e.message)||e); return ''; }
+}
+window.dmTcciAvisoFase = dmTcciAvisoFase;
+
 // ── Motor de horario de sueño recomendado (restricción) para TCC-I autoguiado ──
 // A partir del diario: calcula el tiempo dormido promedio y la eficiencia, y
 // propone una horario de sueño recomendado consolidada + la regla semanal de ajuste
@@ -807,6 +854,7 @@ async function renderCbtiWindowPanel(patientEmail){
   window._cbtiWin = {sw, ov, patientEmail};
   let html='<div style="background:rgba(126,200,164,0.06);border:1px solid rgba(200,169,110,0.35);border-radius:14px;padding:16px;margin-bottom:18px">'+
     '<div style="font-size:12px;color:rgba(255,255,255,.9);text-transform:uppercase;letter-spacing:.06em;font-weight:700;margin-bottom:10px">Horario de sueño recomendado · restricción</div>';
+  html += dmTcciAvisoFase(sw, true);
   if(!sw || sw.error){
     html+='<div style="font-size:12.5px;color:rgba(255,255,255,.82);line-height:1.55">Todavía no hay diario suficiente para calcular la ventana'+
       (sw&&sw.n!=null?' ('+sw.n+' de 5 noches mínimas)':'')+'. Podés fijarla a mano igual.</div>';
@@ -2360,7 +2408,8 @@ async function openPatientCbtiView(){
       } else {
         const effCol = sw.eff>=85?'#7EC8A4':sw.eff>=80?'#C8A96E':'#fca5a5';
         html+='<div style="background:rgba(255,255,255,0.05);border-radius:16px;padding:16px;margin-bottom:14px">'+
-          '<div class="sec-title" style="margin:0 0 10px;color:rgba(244,239,229,.92)">Tu horario de sueño recomendado recomendada</div>'+
+          '<div class="sec-title" style="margin:0 0 10px;color:rgba(244,239,229,.92)">Tu horario de sueño recomendado</div>'+
+          dmTcciAvisoFase(sw, false)+
           '<div style="display:flex;gap:10px;margin-bottom:12px">'+
             '<div style="flex:1;background:rgba(126,200,164,0.1);border-radius:12px;padding:11px;text-align:center"><div style="font-size:9px;color:rgba(255,255,255,.72);letter-spacing:.06em">ACOSTARSE</div><div style="font-size:22px;font-weight:700;color:#fff">'+sw.fmt(sw.bedTarget)+'</div></div>'+
             '<div style="flex:1;background:rgba(126,200,164,0.1);border-radius:12px;padding:11px;text-align:center"><div style="font-size:9px;color:rgba(255,255,255,.72);letter-spacing:.06em">LEVANTARSE</div><div style="font-size:22px;font-weight:700;color:#fff">'+sw.fmt(sw.wakeTarget)+'</div></div>'+
