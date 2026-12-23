@@ -32,7 +32,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer crossorigin="anonymous" onerror="window._chartFailed=true"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js" defer crossorigin="anonymous" onerror="console.warn('chartjs-adapter no cargó')"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3/dist/chartjs-plugin-annotation.min.js" defer crossorigin="anonymous"></script>
-<link rel="stylesheet" href="css/styles.css?v=mod334-fb1f65f2">
+<link rel="stylesheet" href="css/styles.css?v=mod335-fb1f65f2">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -1397,15 +1397,15 @@
 
 <!-- Modularización (paso 1): helpers de métricas de sueño en archivo aparte.
      Debe cargar ANTES del script principal para que sus funciones existan. -->
-<script src="js/dormetria-sleep-metrics.js?v=mod334-e49c20eb"></script>
-<script src="js/dormetria-motor-orientacion.js?v=mod334-b71206d1"></script>
-<script src="js/dormetria-summary-nuevo.js?v=mod334-e82cc1d4"></script>
-<script src="js/dormetria-render-resumen.js?v=mod334-6d21577d"></script>
-<script src="js/dormetria-tcci.js?v=mod334-a62d0e1c"></script>
-<script src="js/dormetria-tabla-orden.js?v=mod334-634bff20"></script>
-<script src="js/dormetria-motor-sugerencias.js?v=mod334-f660c354"></script>
-<script src="js/dormetria-ubicacion.js?v=mod334-4b60629c"></script>
-<script src="js/dormetria-actograma.js?v=mod334-07d48c24"></script>
+<script src="js/dormetria-sleep-metrics.js?v=mod335-e49c20eb"></script>
+<script src="js/dormetria-motor-orientacion.js?v=mod335-b71206d1"></script>
+<script src="js/dormetria-summary-nuevo.js?v=mod335-e82cc1d4"></script>
+<script src="js/dormetria-render-resumen.js?v=mod335-6d21577d"></script>
+<script src="js/dormetria-tcci.js?v=mod335-a62d0e1c"></script>
+<script src="js/dormetria-tabla-orden.js?v=mod335-634bff20"></script>
+<script src="js/dormetria-motor-sugerencias.js?v=mod335-f660c354"></script>
+<script src="js/dormetria-ubicacion.js?v=mod335-4b60629c"></script>
+<script src="js/dormetria-actograma.js?v=mod335-70b8e7c6"></script>
 <script>
 
 // Detect file:// protocol - CDN scripts won't load, show helpful message
@@ -1424,7 +1424,7 @@ if(window.location.protocol === 'file:'){
 
 // v20260520-final
 const SU='https://sojvsbwpqdwjuvezdhby.supabase.co';
-const APP_VERSION='mod334';
+const APP_VERSION='mod335';
 
 // ─── PWA: registro del service worker e instalación ───
 // ─── PUSH TERCIARIZADO (OneSignal) ────────────────────────────────────────
@@ -29527,14 +29527,20 @@ function dmActogramaPdf(doc, noches, x, y, w, altoFila, zona){
     }catch(_luzErr){ console.warn('[informe luz]', (_luzErr&&_luzErr.message)||_luzErr); }
   }
 
-  // Rejilla cada 2 h con las horas escritas ARRIBA Y ABAJO. Igual que
-  // en pantalla: con treinta noches, el rotulo de arriba queda lejos
-  // del final del dibujo y hay que ir a buscarlo con el dedo.
-  doc.setDrawColor(226,232,240); doc.setLineWidth(0.15);
+  // Una linea por HORA, rotulos cada 2. Igual que en pantalla: la
+  // linea de cada hora permite ubicar un evento sin contar, y rotular
+  // las 24 no entra. Las horas sin rotulo van mas tenues.
+  //
+  // Y los rotulos van ARRIBA Y ABAJO: con treinta noches el de arriba
+  // queda lejos del final del dibujo y hay que buscarlo con el dedo.
   doc.setFont('helvetica','normal'); doc.setFontSize(5.4); doc.setTextColor(150,158,166);
-  for(var h3 = 0; h3 <= 24; h3 += 2){
+  for(var h3 = 0; h3 <= 24; h3 += 1){
     var xx = x + (h3/24)*w;
+    var rotulada = (h3 % 2) === 0;
+    doc.setDrawColor(rotulada ? 210 : 234, rotulada ? 218 : 238, rotulada ? 228 : 244);
+    doc.setLineWidth(rotulada ? 0.16 : 0.1);
     doc.line(xx, y, xx, y + alto);
+    if(!rotulada) continue;
     var hora = String((12 + h3) % 24); if(hora.length<2) hora = '0'+hora;
     doc.text(hora, xx, y - 1.4,       {align:'center'});
     doc.text(hora, xx, y + alto + 2.6, {align:'center'});
@@ -30238,13 +30244,35 @@ async function exportInformeParaProfesional(modo, sujeto){
         return String(a.diary_date).localeCompare(String(b.diary_date));
       });
       if(_noches.length){
-        const _AF = 3.1;                                  // alto de cada fila, mm
+        // ── QUE ENTRE EN LA PÁGINA ──────────────────────────────
+        //
+        // El alto de fila era fijo en 3,1 mm. Con 30 noches son 93 mm
+        // y entra; con "todo el historial" —que ahora se puede pedir—
+        // 200 noches son 620 mm y el actograma se partía en cuatro
+        // páginas. Un actograma partido no se lee: lo que se mira es
+        // la forma de la columna de sueño a lo largo de los meses, y
+        // eso se pierde en cuanto hay un corte.
+        //
+        // Se calcula el alto de fila para que entre en el espacio que
+        // queda. Piso de 0,55 mm: por debajo de eso las barras se
+        // superponen y deja de ser un dibujo.
+        const _ALTO_MAX = 3.1;
+        const _PIE = 30;            // rótulos de hora, referencias y convención
+        // Si no entra en lo que queda de esta página, se empieza una
+        // nueva: comprimir contra media página sobrante sería tirar
+        // resolución sin motivo.
+        if(y + _noches.length*_ALTO_MAX + _PIE > H - 18 && y > 40){ doc.addPage(); y = 20; }
+        const _disp = (H - 18) - y - _PIE;
+        const _AF = Math.max(0.55, Math.min(_ALTO_MAX, _disp / _noches.length));
         salto(_noches.length*_AF + 22);
         H2('Actograma · ' + _noches.length + ' noches registradas' +
            (_rango ? ' · ' + _fDMA(_rango.ini) + ' a ' + _fDMA(_rango.fin) : ''));
         doc.setFont('helvetica','normal'); doc.setFontSize(7.4); doc.setTextColor(100,110,120);
         doc.text('Cada fila es una noche, de mediodía a mediodía. La barra es el tiempo en cama declarado; '+
-                 'la línea del centro es la medianoche.', mg, y); y += 5.5;
+                 'la línea del centro es la medianoche.'+
+                 (_AF < _ALTO_MAX - 0.05
+                   ? ' Las filas están comprimidas para que el período entero entre en una página.'
+                   : ''), mg, y); y += 5.5;
         const _prom = dmActogramaPdf(doc, _noches, mg+22, y, W - mg*2 - 24, _AF,
           // La capa de luz solo si se pidió Y si hay provincia cargada:
           // sin provincia no hay amanecer que calcular, y dibujar uno

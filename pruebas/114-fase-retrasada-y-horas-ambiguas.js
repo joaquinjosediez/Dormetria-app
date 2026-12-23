@@ -175,11 +175,51 @@ assert.ok(/dmHayCapaDeLuz === 'function'\) && dmHayCapaDeLuz\(u\)/.test(app),
 // dibujo y hay que ir a buscarlo con el dedo.
 const iPdf = app.indexOf('function dmActogramaPdf');
 const fnPdf = app.slice(iPdf, app.indexOf('window.dmActogramaPdf', iPdf));
-assert.ok(/for\(var h3 = 0; h3 <= 24; h3 \+= 2\)/.test(fnPdf),
-  'la rejilla del informe sigue cada 3 h');
+// Una línea por HORA, rótulos cada 2: la línea de cada hora permite
+// ubicar un evento sin contar, y rotular las 24 no entra.
+assert.ok(/for\(var h3 = 0; h3 <= 24; h3 \+= 1\)/.test(fnPdf),
+  'la rejilla del informe no marca todas las horas');
+assert.ok(/var rotulada = \(h3 % 2\) === 0;/.test(fnPdf),
+  'el informe rotula todas las horas: no entran');
+
+// ── 8. El actograma entra en UNA página ─────────────────────────────
+//
+// El alto de fila era fijo en 3,1 mm. Con 30 noches son 93 mm y entra;
+// con "todo el historial" —que ahora se puede pedir— 200 noches son
+// 620 mm y se partía en cuatro páginas. Un actograma partido no se
+// lee: lo que se mira es la forma de la columna de sueño a lo largo de
+// los meses, y eso se pierde en cuanto hay un corte.
+assert.ok(/const _AF = Math\.max\(0\.55, Math\.min\(_ALTO_MAX, _disp \/ _noches\.length\)\)/.test(app),
+  'el alto de fila del informe sigue siendo fijo: con muchas noches se parte en varias páginas');
+assert.ok(/const _ALTO_MAX = 3\.1;/.test(app), 'se perdió el alto máximo de fila');
+// La misma cuenta que hace el informe, para cuatro tamaños.
+[[30,3.10],[90,null],[200,null],[400,null]].forEach(function(caso){
+  const n = caso[0], H = 297, PIE = 30, MAXF = 3.1, y0 = 20;
+  const disp = (H - 18) - y0 - PIE;
+  const AF = Math.max(0.55, Math.min(MAXF, disp / n));
+  assert.ok(y0 + n*AF + PIE <= H - 18 + 0.01,
+    'con ' + n + ' noches el actograma no entra en la página (' + (n*AF).toFixed(0) + ' mm)');
+  if(caso[1]) assert.ok(Math.abs(AF - caso[1]) < 0.01,
+    'con ' + n + ' noches no debería comprimir nada');
+});
+// Y cuando comprime, lo dice: una escala distinta sin avisar se lee
+// como si fueran noches más cortas.
+assert.ok(/Las filas están comprimidas para que el período entero entre en una página/.test(app),
+  'comprime las filas sin decirlo');
 assert.ok(/doc\.text\(hora, xx, y \+ alto \+ 2\.6, \{align:'center'\}\)/.test(fnPdf),
   'el informe no escribe las horas abajo');
 assert.ok(/y \+= _noches\.length\*_AF \+ 6\.6;/.test(app),
   'no se dejó lugar para los rótulos de abajo: se superponen con lo que sigue');
+
+
+// ── 9. En pantalla, la línea de cada hora se VE ─────────────────────
+// Estaban dibujadas desde mod333 pero las impares iban al 0,09 de
+// opacidad: sobre fondo claro eso es invisible, así que en la práctica
+// la rejilla marcaba solo las pares.
+const _modRej = fs.readFileSync(path.join(C.RAIZ,'js','dormetria-actograma.js'),'utf8');
+assert.ok(/for\(var h = 0; h <= HORAS; h \+= 1\)/.test(_modRej),
+  'la rejilla de pantalla no marca todas las horas');
+assert.ok(/rotulada \? '0\.26' : '0\.16'/.test(_modRej),
+  'las horas sin rótulo siguen demasiado tenues para verse');
 
 console.log('OK 114 — fase retrasada bien dibujada y bien tratada, y el informe pregunta antes de generar');

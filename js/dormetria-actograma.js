@@ -252,9 +252,14 @@
     for(var h = 0; h <= HORAS; h += 1){
       var gx = G.x(h);
       var rotulada = (h % G.paso) === 0;
+      // Las horas sin rótulo estaban al 0,09 de opacidad: sobre el
+      // fondo claro eso es invisible, así que en la práctica la
+      // rejilla marcaba solo las pares. Se sube para que la línea de
+      // CADA hora se vea, y se mantiene la diferencia con las
+      // rotuladas para que la rejilla no compita con las barras.
       rejilla += '<line x1="'+gx.toFixed(1)+'" y1="0" x2="'+gx.toFixed(1)+'" y2="'+alto+
-                 '" stroke="#64748b" stroke-width="'+f(0.4)+'" opacity="'+
-                 (rotulada ? '0.20' : '0.09')+'"/>';
+                 '" stroke="#64748b" stroke-width="'+f(rotulada ? 0.45 : 0.35)+'" opacity="'+
+                 (rotulada ? '0.26' : '0.16')+'"/>';
     }
 
     // ── Las barras ───────────────────────────────────────────────
