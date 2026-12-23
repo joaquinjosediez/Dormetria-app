@@ -32,7 +32,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer crossorigin="anonymous" onerror="window._chartFailed=true"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js" defer crossorigin="anonymous" onerror="console.warn('chartjs-adapter no cargó')"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3/dist/chartjs-plugin-annotation.min.js" defer crossorigin="anonymous"></script>
-<link rel="stylesheet" href="css/styles.css?v=mod332-3dea11bc">
+<link rel="stylesheet" href="css/styles.css?v=mod333-3dea11bc">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -1397,15 +1397,15 @@
 
 <!-- Modularización (paso 1): helpers de métricas de sueño en archivo aparte.
      Debe cargar ANTES del script principal para que sus funciones existan. -->
-<script src="js/dormetria-sleep-metrics.js?v=mod332-e49c20eb"></script>
-<script src="js/dormetria-motor-orientacion.js?v=mod332-b71206d1"></script>
-<script src="js/dormetria-summary-nuevo.js?v=mod332-e82cc1d4"></script>
-<script src="js/dormetria-render-resumen.js?v=mod332-6d21577d"></script>
-<script src="js/dormetria-tcci.js?v=mod332-a72b2624"></script>
-<script src="js/dormetria-tabla-orden.js?v=mod332-634bff20"></script>
-<script src="js/dormetria-motor-sugerencias.js?v=mod332-f660c354"></script>
-<script src="js/dormetria-ubicacion.js?v=mod332-4b60629c"></script>
-<script src="js/dormetria-actograma.js?v=mod332-84347321"></script>
+<script src="js/dormetria-sleep-metrics.js?v=mod333-e49c20eb"></script>
+<script src="js/dormetria-motor-orientacion.js?v=mod333-b71206d1"></script>
+<script src="js/dormetria-summary-nuevo.js?v=mod333-e82cc1d4"></script>
+<script src="js/dormetria-render-resumen.js?v=mod333-6d21577d"></script>
+<script src="js/dormetria-tcci.js?v=mod333-a72b2624"></script>
+<script src="js/dormetria-tabla-orden.js?v=mod333-634bff20"></script>
+<script src="js/dormetria-motor-sugerencias.js?v=mod333-f660c354"></script>
+<script src="js/dormetria-ubicacion.js?v=mod333-4b60629c"></script>
+<script src="js/dormetria-actograma.js?v=mod333-ffd0fc9a"></script>
 <script>
 
 // Detect file:// protocol - CDN scripts won't load, show helpful message
@@ -1424,7 +1424,7 @@ if(window.location.protocol === 'file:'){
 
 // v20260520-final
 const SU='https://sojvsbwpqdwjuvezdhby.supabase.co';
-const APP_VERSION='mod332';
+const APP_VERSION='mod333';
 
 // ─── PWA: registro del service worker e instalación ───
 // ─── PUSH TERCIARIZADO (OneSignal) ────────────────────────────────────────
@@ -17695,13 +17695,21 @@ function dmActoPreview(noches, idDestino, persona){
     // uniforme y en un teléfono las filas quedaban de 7 px.
     var _ancho = 0;
     try{ _ancho = el.clientWidth || (el.parentElement && el.parentElement.clientWidth) || 0; }catch(_){}
-    var svg = dmActogramaSVG(N, {
+    // UN solo objeto de opciones para el dibujo y para la regla de
+    // abajo. Con dos, la regla se dibujaba sin anchoPx: calculaba otra
+    // geometría —otro margen de fechas, otro viewBox— y volvía a
+    // quedar desalineada. Es el mismo error que acabo de arreglar, una
+    // capa más arriba.
+    var _opActo = {
       zona: zUsar,
       id: idDestino.slice(0,3),
       anchoPx: _ancho > 40 ? (_ancho - 18) : 0,   // menos el padding de la tarjeta
-      filaPx: 15,
+      margenPx: 54,
+      filaPx: 15
+    };
+    var svg = dmActogramaSVG(N, Object.assign({}, _opActo, {
       onFila: (idDestino === 'dr-acto-nuevo') ? 'dmActoFilaDr' : 'dmActoFilaPat'
-    });
+    }));
     var pie = (typeof dmResumenHorarios === 'function') ? dmResumenHorarios(N) : '';
 
     // Una referencia es un cuadradito y un texto. Escrita nueve veces
@@ -17772,7 +17780,7 @@ function dmActoPreview(noches, idDestino, persona){
       // La regla de horas, FUERA del scroll: adentro quedaba al final
       // del gráfico y había que recorrerlo entero para llegar a ella.
       '<div style="padding:2px 8px 0">'+
-        ((typeof dmActoReglaHtml==='function') ? dmActoReglaHtml(N, {margenPx:54}) : '')+
+        ((typeof dmActoReglaHtml==='function') ? dmActoReglaHtml(N, _opActo) : '')+
       '</div>'+
       // ── Colores EXPLÍCITOS y oscuros, no las clases del tema ─────
       //

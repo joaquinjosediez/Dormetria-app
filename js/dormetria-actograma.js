@@ -116,20 +116,16 @@
   function dmActogramaSVG(noches, op){
     op = op || {};
     var P   = Object.assign({}, PALETA, op.paleta || {});
-    var W   = op.ancho  != null ? op.ancho  : 600;
-
-    // El margen de los rótulos también se mide en PÍXELES. Fijo en
-    // unidades del dibujo, en el teléfono se encogía con todo lo demás
-    // y "lun 01-06" salía cortado por el borde izquierdo.
+    // La MISMA geometría que la regla de abajo. Ver _geo: con dos
+    // cálculos distintos, las horas de arriba y las de abajo caían en
+    // lugares distintos.
     //
-    // Se despeja: quiero que el margen ocupe Lpx de los anchoPx del
-    // contenedor, con el gráfico midiendo W+4 unidades.
-    //    X0 / (X0 + W + 4) = Lpx / anchoPx   →   X0 = Lpx(W+4)/(anchoPx-Lpx)
-    var _Lpx = op.margenPx || 54;
-    var X0;
-    if(op.margen != null)                X0 = op.margen;
-    else if(op.anchoPx > _Lpx + 60)      X0 = _Lpx*(W+4)/(op.anchoPx-_Lpx);
-    else                                 X0 = 46;
+    // El margen de los rótulos se mide en PÍXELES: fijo en unidades
+    // del dibujo, en el teléfono se encogía con todo lo demás y
+    // "lun 01-06" salía cortado por el borde izquierdo.
+    var G   = _geo(noches, op);
+    var W   = G.W;
+    var X0  = G.X0;
 
     // ── EL ALTO DE FILA NO SE PUEDE ELEGIR EN UNIDADES DEL SVG ───
     //
@@ -147,8 +143,8 @@
     // gráfico crece hacia abajo, que es para lo que está el scroll.
     //
     // U = unidades de dibujo por píxel de pantalla.
-    var TOTAL = X0 + W + 4;
-    var U = (op.anchoPx && op.anchoPx > 40) ? (TOTAL / op.anchoPx) : 1;
+    var TOTAL = G.TOTAL;
+    var U = G.U;
     var FY  = op.altoFila != null ? op.altoFila
             : Math.max(9, (op.filaPx || 15) * U);
     // Las letras y los trazos escalan con lo mismo, si no se achican
@@ -188,9 +184,8 @@
       if(s != null && nd > 0) cerrar(s, s + Math.min(nd,300), 305);
       return t;
     };
-    var maxFin = 0;
-    N.forEach(function(e){ var t = fin(e); if(t > maxFin) maxFin = t; });
-    var EJE = Math.max(MIN, Math.min(30*60, Math.ceil(maxFin/120)*120));
+    // El eje sale de la misma cuenta que usa la regla de abajo.
+    var EJE = G.HORAS * 60;
 
     var px = function(m){ return X0 + off(m)/EJE*W; };
     // `tope` es el largo máximo plausible del tramo, en minutos. Sin él,
@@ -248,11 +243,16 @@
     // barras corren por encima y no quedan cortadas por la rejilla:
     // una línea que parte una barra de sueño se lee como si ahí
     // hubiera pasado algo.
-    var rejilla = '', HORAS = EJE/60;
-    for(var h = 0; h <= HORAS; h += 2){
-      var gx = X0 + h/HORAS*W;
+    // Una línea por HORA, no cada dos: así se ve dónde cae cada hora
+    // aunque no todas estén rotuladas. Las que no llevan rótulo van
+    // más tenues, para que la rejilla no compita con las barras.
+    var rejilla = '', HORAS = G.HORAS;
+    for(var h = 0; h <= HORAS; h += 1){
+      var gx = G.x(h);
+      var rotulada = (h % G.paso) === 0;
       rejilla += '<line x1="'+gx.toFixed(1)+'" y1="0" x2="'+gx.toFixed(1)+'" y2="'+alto+
-                 '" stroke="#64748b" stroke-width="'+f(0.4)+'" opacity="0.18"/>';
+                 '" stroke="#64748b" stroke-width="'+f(0.4)+'" opacity="'+
+                 (rotulada ? '0.20' : '0.09')+'"/>';
     }
 
     // ── Las barras ───────────────────────────────────────────────
@@ -421,8 +421,8 @@
     // queda fuera de la vista apenas se scrollea y hay que volver a
     // subir para saber qué hora es cada columna.
     var rot = '';
-    for(var k = 0; k <= HORAS; k += 2){
-      rot += '<text x="'+(X0 + k/HORAS*W).toFixed(1)+'" y="'+(-10*U).toFixed(1)+
+    for(var k = 0; k <= HORAS; k += G.paso){
+      rot += '<text x="'+G.x(k).toFixed(1)+'" y="'+(-10*U).toFixed(1)+
              '" font-size="'+f(7.5)+'" fill="#94a3b8" text-anchor="middle">'+((12+k)%24)+'h</text>';
     }
     N.forEach(function(e,i){
@@ -459,7 +459,46 @@
            'stroke="#cbd5e1" stroke-width="'+f(0.55)+'"/>'+ prom + rot + toque +'</svg>';
   }
 
-  // ── La regla de horas que va DEBAJO, en HTML ────────────────────
+  // ── LA GEOMETRÍA, calculada UNA vez ──────────────────────────────
+  //
+  // El dibujo y la regla de abajo tienen que caer en el mismo lugar.
+  // La regla era HTML con celdas de igual ancho (flex:1) y el dibujo
+  // ubica cada hora en su fracción exacta del eje. No es lo mismo: el
+  // centro de la celda i está en (i+0,5)/n del ancho, y la marca de la
+  // hora i está en i/(n-1). Con 13 marcas la diferencia llega a media
+  // celda, que es casi una hora: arriba el promedio de despertar caía
+  // sobre las 8 y abajo sobre las 9.
+  //
+  // No se arregla ajustando el CSS. Se arregla con una sola fuente de
+  // geometría y una sola forma de dibujar las marcas.
+  function _geo(noches, op){
+    op = op || {};
+    var W = op.ancho != null ? op.ancho : 600;
+    var Lpx = op.margenPx || 54;
+    var X0;
+    if(op.margen != null)             X0 = op.margen;
+    else if(op.anchoPx > Lpx + 60)    X0 = Lpx*(W+4)/(op.anchoPx-Lpx);
+    else                              X0 = 46;
+    var TOTAL = X0 + W + 4;
+    var U = (op.anchoPx && op.anchoPx > 40) ? (TOTAL/op.anchoPx) : 1;
+    var HORAS = dmActoHorasEje(noches);
+    // ── Cada cuántas horas se ROTULA ───────────────────────────────
+    //
+    // Depende del ancho, no de un número elegido de antemano. Rotular
+    // cada hora en un teléfono da 10 px por etiqueta y "22h" necesita
+    // 16: se superponen. En una pantalla grande entran todas y no hay
+    // motivo para esconderlas.
+    //
+    // Las LÍNEAS de la rejilla van cada hora igual, con las horas
+    // impares más tenues: así se ve dónde cae cada hora sin que haya
+    // que rotularlas todas.
+    var pxPorHora = (op.anchoPx ? (op.anchoPx - Lpx) : (W/U)) / Math.max(1, HORAS);
+    var paso = pxPorHora >= 22 ? 1 : 2;
+    return { W:W, X0:X0, TOTAL:TOTAL, U:U, HORAS:HORAS, paso:paso,
+             x: function(h){ return X0 + h/HORAS*W; } };
+  }
+
+  // ── La regla de horas que va DEBAJO ──────────────────────────────
   //
   // Adentro del SVG, los rótulos de abajo quedan al final del scroll:
   // con 60 noches hay que recorrer el gráfico entero para llegar a
@@ -469,21 +508,22 @@
   // `margenPx` es el ancho de la columna de fechas, el mismo que usa
   // el dibujo; las marcas quedan alineadas con las columnas por
   // construcción, no por ajuste a ojo.
+  // Es un SVG, no HTML: con el MISMO viewBox de ancho que el dibujo y
+  // width:100%, las marcas caen exactamente donde caen las columnas,
+  // por construcción y no por ajuste. Un div con flexbox nunca iba a
+  // poder alinearse con un sistema de coordenadas distinto.
   function dmActoReglaHtml(noches, op){
-    op = op || {};
-    var H = dmActoHorasEje(noches);
-    var m = op.margenPx || 54;
-    var marcas = [];
-    for(var k = 0; k <= H; k += 2) marcas.push(((12+k)%24)+'h');
-    return '<div style="display:flex;padding-left:'+m+'px;padding-right:4px;'+
-      'font-size:9.5px;color:#94a3b8;line-height:1.2;user-select:none">'+
-      marcas.map(function(x, i){
-        // El primero se alinea a la izquierda y el último a la derecha;
-        // los del medio, centrados en su marca. Con todos centrados, el
-        // primero y el último se salen del recuadro.
-        var al = i === 0 ? 'flex-start' : (i === marcas.length-1 ? 'flex-end' : 'center');
-        return '<span style="flex:1;display:flex;justify-content:'+al+'">'+x+'</span>';
-      }).join('')+'</div>';
+    var g = _geo(noches, op);
+    var alto = 12*g.U;
+    var s = '';
+    for(var h = 0; h <= g.HORAS; h += g.paso){
+      s += '<text x="'+g.x(h).toFixed(1)+'" y="'+(9*g.U).toFixed(1)+
+           '" font-size="'+(7.5*g.U).toFixed(2)+'" fill="#94a3b8" '+
+           'text-anchor="middle">'+((12+h)%24)+'h</text>';
+    }
+    return '<svg viewBox="0 0 '+g.TOTAL+' '+alto.toFixed(1)+
+           '" xmlns="http://www.w3.org/2000/svg" '+
+           'style="display:block;width:100%;height:auto;user-select:none">'+s+'</svg>';
   }
 
   // ── ¿Esa noche fue libre? ────────────────────────────────────────

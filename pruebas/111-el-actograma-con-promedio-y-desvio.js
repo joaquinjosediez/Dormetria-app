@@ -261,12 +261,48 @@ const _conHoras = svg(noches, {anchoPx:324, filaPx:15});
 const _hs = (_conHoras.match(/>\d+h</g)||[]).length;
 assert.ok(_hs >= 12, 'faltan los rótulos de hora cada 2 h: hay ' + _hs);
 assert.equal(typeof win.dmActoReglaHtml, 'function', 'falta la regla de horas de abajo');
-const _regla = win.dmActoReglaHtml(noches, {margenPx:54});
-assert.ok(/padding-left:54px/.test(_regla),
-  'la regla de abajo no respeta el ancho de la columna de fechas: queda desalineada');
-assert.equal((_regla.match(/\d+h<\/span>/g)||[]).length, _hs,
-  'la regla de abajo tiene distinta cantidad de marcas que el gráfico');
-assert.ok(/dmActoReglaHtml\(N, \{margenPx:54\}\)/.test(app), 'la app no dibuja la regla de abajo');
+
+// ── Arriba y abajo tienen que caer en el MISMO lugar ────────────────
+//
+// La regla era HTML con celdas de igual ancho (flex:1) y el dibujo
+// ubica cada hora en su fracción exacta del eje. No es lo mismo: el
+// centro de la celda i está en (i+0,5)/n y la marca de la hora i en
+// i/(n-1). Con 13 marcas la diferencia llegaba a casi una hora: el
+// promedio de despertar caía sobre las 8 arriba y sobre las 9 abajo.
+// Ahora la regla es un SVG con el mismo viewBox, así que coinciden por
+// construcción y no por ajuste.
+const _op = {anchoPx:324, filaPx:15};
+const _reglaSvg = win.dmActoReglaHtml(noches, _op);
+const _xs = function(s){
+  return (s.match(/<text x="([\d.]+)"[^>]*>\d+h</g)||[])
+    .map(function(m){ return m.match(/x="([\d.]+)"/)[1]; });
+};
+const _arriba = _xs(svg(noches, _op)), _abajo = _xs(_reglaSvg);
+assert.deepStrictEqual(_abajo, _arriba,
+  'las horas de arriba y las de abajo no caen en el mismo lugar');
+const _vbA = svg(noches,_op).match(/viewBox="([^"]+)"/)[1].split(' ')[2];
+const _vbB = _reglaSvg.match(/viewBox="([^"]+)"/)[1].split(' ')[2];
+assert.equal(_vbB, _vbA, 'la regla usa otro ancho de viewBox: no puede alinearse');
+
+// ── Cuántas horas se rotulan depende del ANCHO ──────────────────────
+// Cada hora en un teléfono da 10 px por etiqueta y "22h" necesita 16.
+// En una pantalla grande entran todas y no hay motivo para esconderlas.
+const _nAngosto = _xs(svg(noches, {anchoPx:324, filaPx:15})).length;
+const _nAncho   = _xs(svg(noches, {anchoPx:900, filaPx:15})).length;
+assert.ok(_nAncho > _nAngosto,
+  'rotula la misma cantidad de horas en un teléfono que en una pantalla ancha');
+// Y la rejilla marca TODAS las horas, estén rotuladas o no.
+const _lineas = (svg(noches, {anchoPx:324, filaPx:15}).match(/stroke="#64748b"/g)||[]).length;
+assert.ok(_lineas >= _nAngosto*2 - 2,
+  'la rejilla no marca cada hora: hay ' + _lineas + ' líneas para ' + _nAngosto + ' rótulos');
+// El dibujo y la regla reciben EL MISMO objeto de opciones. Con dos
+// objetos distintos la regla se dibujaba sin anchoPx, calculaba otra
+// geometría y volvía a quedar desalineada: el mismo error una capa
+// más arriba.
+assert.ok(/var _opActo = \{/.test(app), 'el dibujo y la regla no comparten las opciones');
+assert.ok(/dmActoReglaHtml\(N, _opActo\)/.test(app), 'la regla de abajo no usa esas opciones');
+assert.ok(/dmActogramaSVG\(N, Object\.assign\(\{\}, _opActo,/.test(app),
+  'el dibujo no usa esas opciones');
 const _iScroll2 = app.indexOf('overflow-y:auto');
 assert.ok(app.indexOf('dmActoReglaHtml') > _iScroll2,
   'la regla de horas quedó adentro del área que scrollea');

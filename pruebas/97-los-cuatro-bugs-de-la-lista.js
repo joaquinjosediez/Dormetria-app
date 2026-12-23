@@ -65,8 +65,14 @@ r.ok(/Math\.min\(30, Math\.ceil\(maxEnd\/2\)\*2\)/.test(app), 'con tope de 30 h'
 // llega. Lo que se custodia ahora es que crezca con los datos, que
 // tenga tope, y que la frase no prometa un centrado que ya no siempre
 // es cierto.
-r.ok(/Math\.max\(MIN, Math\.min\(30\*60, Math\.ceil\(maxFin\/120\)\*120\)\)/.test(app),
+r.ok(/Math\.max\(MIN, Math\.min\(30\*60, Math\.ceil\(mx\/120\)\*120\)\) \/ 60/.test(app),
      'el eje se estira con los datos, con tope de 30 h');
+// Y lo calcula UNA sola vez: el dibujo y la regla de abajo lo leen de
+// ahí. Con dos cuentas, las horas de arriba y las de abajo caían en
+// lugares distintos y el promedio de despertar aparecía a las 8 arriba
+// y a las 9 abajo.
+r.ok(/var EJE = G\.HORAS \* 60;/.test(app),
+     '  y el dibujo lo toma de la geometría compartida, no lo recalcula');
 r.ok(/function dmActoHorasEje/.test(app),
      'y la app puede preguntar cuánto mide el eje');
 r.ok(/_horasEje === 24\)\s*\n?\s*\?/.test(app),
