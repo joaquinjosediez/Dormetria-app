@@ -141,8 +141,11 @@ assert.ok(/dmTcciAvisoFase\(sw, true\)/.test(tcci), 'el profesional no ve el avi
 assert.ok(/function dmOpcionesMin/.test(app), 'falta el generador de minutos');
 assert.ok(!/<option value="22">15–30 min<\/option>/.test(app),
   'la latencia sigue ofreciendo rangos');
-assert.ok(/id="d-latency"[^>]*><\/select>/.test(C.leerHtml()),
-  'la latencia no se arma por JS');
+// mod336: esta línea exigía el <select> VACÍO en el HTML, que era justo
+// el error: se llenaba antes de que el formulario existiera. Ahora las
+// opciones van dentro del template. Ver la prueba 115.
+assert.ok(/id="d-latency"[^>]*>\$\{dmOpcionesLatencia\(\)\}<\/select>/.test(C.leerHtml()),
+  'la latencia no lleva sus opciones en el template');
 assert.ok(/dmOpcionesMin\(180, 5, a\.duration\)/.test(app),
   'la duración de los despertares sigue siendo campo libre');
 

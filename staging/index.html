@@ -32,7 +32,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer crossorigin="anonymous" onerror="window._chartFailed=true"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js" defer crossorigin="anonymous" onerror="console.warn('chartjs-adapter no cargó')"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3/dist/chartjs-plugin-annotation.min.js" defer crossorigin="anonymous"></script>
-<link rel="stylesheet" href="css/styles.css?v=stg335-fb1f65f2">
+<link rel="stylesheet" href="css/styles.css?v=stg336-fb1f65f2">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -1397,15 +1397,15 @@
 
 <!-- Modularización (paso 1): helpers de métricas de sueño en archivo aparte.
      Debe cargar ANTES del script principal para que sus funciones existan. -->
-<script src="js/dormetria-sleep-metrics.js?v=stg335-e49c20eb"></script>
-<script src="js/dormetria-motor-orientacion.js?v=stg335-b71206d1"></script>
-<script src="js/dormetria-summary-nuevo.js?v=stg335-e82cc1d4"></script>
-<script src="js/dormetria-render-resumen.js?v=stg335-6d21577d"></script>
-<script src="js/dormetria-tcci.js?v=stg335-a62d0e1c"></script>
-<script src="js/dormetria-tabla-orden.js?v=stg335-634bff20"></script>
-<script src="js/dormetria-motor-sugerencias.js?v=stg335-f660c354"></script>
-<script src="js/dormetria-ubicacion.js?v=stg335-4b60629c"></script>
-<script src="js/dormetria-actograma.js?v=stg335-70b8e7c6"></script>
+<script src="js/dormetria-sleep-metrics.js?v=stg336-e49c20eb"></script>
+<script src="js/dormetria-motor-orientacion.js?v=stg336-b71206d1"></script>
+<script src="js/dormetria-summary-nuevo.js?v=stg336-e82cc1d4"></script>
+<script src="js/dormetria-render-resumen.js?v=stg336-6d21577d"></script>
+<script src="js/dormetria-tcci.js?v=stg336-a62d0e1c"></script>
+<script src="js/dormetria-tabla-orden.js?v=stg336-634bff20"></script>
+<script src="js/dormetria-motor-sugerencias.js?v=stg336-f660c354"></script>
+<script src="js/dormetria-ubicacion.js?v=stg336-4b60629c"></script>
+<script src="js/dormetria-actograma.js?v=stg336-70b8e7c6"></script>
 <script>
 
 // Detect file:// protocol - CDN scripts won't load, show helpful message
@@ -1424,7 +1424,7 @@ if(window.location.protocol === 'file:'){
 
 // v20260520-final
 const SU='https://sojvsbwpqdwjuvezdhby.supabase.co';
-const APP_VERSION='stg335';
+const APP_VERSION='stg336';
 
 // BANNER DE STAGING. Esta copia apunta al MISMO proyecto de Supabase
 // que produccion: lo que se guarde aca toca datos de pacientes reales.
@@ -15821,17 +15821,49 @@ function resetDiaryHelpers(){caffItems=[];alcItems=[];awakeningList=[];napList=[
 // escritos a mano son tres listas de 20 a 37 opciones que hay que
 // mantener sincronizadas, y la primera vez que una cambie van a dejar
 // de coincidir.
+//
+// mod336 · ENCONTRADO. En mod334 dmLlenarMinutos se llamaba desde
+// resetDiaryHelpers(), y showDiaryNew llama a resetDiaryHelpers() ANTES
+// de escribir el formulario con innerHTML. Llenaba los <select> viejos
+// (o ninguno) y el formulario nuevo quedaba con la latencia y las
+// pantallas VACIAS: en el celular el campo no abria nada, y cada diario
+// se guardo con latencia y pantallas en null desde el 23/12.
+// Ahora las opciones van ADENTRO del template, como ya hacian los
+// despertares (dmOpcionesMin(180, 5, a.duration)), y dmLlenarMinutos
+// queda como red por si algun otro camino arma el formulario.
+function dmOpcionesLatencia(sel){
+  var s = (sel==null) ? '' : String(sel);
+  return dmOpcionesMin(180, 5, s) +
+    '<option value="240"'+(s==='240'?' selected':'')+'>3 h o m\u00e1s</option>' +
+    '<option value="-1"'+(s==='-1'?' selected':'')+'>No me dorm\u00ed en toda la noche</option>';
+}
+function dmOpcionesPantallas(sel){
+  var s = (sel==null || sel==='') ? '0' : String(sel);
+  return '<option value="0"'+(s==='0'?' selected':'')+'>Nada</option>' +
+    dmOpcionesMin(180, 5, s==='0' ? null : s).replace('<option value=""></option>','').replace('<option value="0">0 min</option>','');
+}
+// Un registro viejo puede tener 22 (el punto medio del rango "15-30") o
+// 7 (pantallas escritas a mano). Si se asigna tal cual a un <select> que
+// no tiene esa opcion, el valor queda en "" y al guardar la edicion el
+// dato se BORRA. Se lleva a la opcion mas cercana.
+function dmMinCercano(v, tope){
+  var n = parseInt(v, 10);
+  if(isNaN(n) || n < 0) return '';
+  if(n > 180) return (tope === 240 && n >= 210) ? '240' : '180';
+  return String(Math.round(n/5)*5);
+}
+window.dmOpcionesLatencia = dmOpcionesLatencia;
+window.dmOpcionesPantallas = dmOpcionesPantallas;
+window.dmMinCercano = dmMinCercano;
 function dmLlenarMinutos(){
   try{
     var lat = document.getElementById('d-latency');
     if(lat && lat.tagName === 'SELECT' && !lat.options.length){
-      lat.innerHTML = dmOpcionesMin(180, 5) +
-        '<option value="240">3 h o m\u00e1s</option>' +
-        '<option value="-1">No me dorm\u00ed en toda la noche</option>';
+      lat.innerHTML = dmOpcionesLatencia();
     }
     var scr = document.getElementById('d-screen');
     if(scr && scr.tagName === 'SELECT' && !scr.options.length){
-      scr.innerHTML = '<option value="0">Nada</option>' + dmOpcionesMin(180, 5).replace('<option value=""></option>','');
+      scr.innerHTML = dmOpcionesPantallas();
     }
   }catch(e){ console.warn('[minutos]', (e&&e.message)||e); }
 }
@@ -16226,10 +16258,13 @@ async function editDiaryEntry(id){
       const wakeEl=document.getElementById('d-wake'); if(wakeEl) wakeEl.value=e.wake_time?e.wake_time.slice(0,5):'';
       const getupEl1=document.getElementById('d-getup'); if(getupEl1) getupEl1.value=e.get_up_time?e.get_up_time.slice(0,5):''; if(typeof updateAwakeInBed==='function') updateAwakeInBed();
       if(e.wake_time){const[wh,wm]=e.wake_time.slice(0,5).split(':');const whs=document.getElementById('d-wake-h');const wms=document.getElementById('d-wake-m');if(whs)whs.value=wh;if(wms&&wm){const closest=['00','05','10','15','20','25','30','35','40','45','50','55'].reduce((a,b)=>Math.abs(parseInt(b)-parseInt(wm))<Math.abs(parseInt(a)-parseInt(wm))?b:a);wms.value=closest;}}
-      const latEl=document.getElementById('d-latency'); if(latEl&&e.sleep_latency_mins){
-        const opts=[3,10,22,45,90,150];
-        const closest=opts.reduce((a,b)=>Math.abs(b-e.sleep_latency_mins)<Math.abs(a-e.sleep_latency_mins)?b:a);
-        latEl.value=closest;
+      // mod336: las opciones ya no son [3,10,22,45,90,150]. Asignar 22 a un
+      // select de 5 en 5 dejaba el valor vacio y la edicion borraba la
+      // latencia. Y "no me dormi" (-1) no se restauraba: editar esa noche
+      // la guardaba como una noche comun sin latencia.
+      const latEl=document.getElementById('d-latency'); if(latEl){
+        if(e.no_sleep===true){ latEl.value='-1'; try{ dmTogglearSinDormir(); }catch(_){} }
+        else if(e.sleep_latency_mins!=null){ latEl.value=dmMinCercano(e.sleep_latency_mins, 240); }
       }
       if(e.day_type){ setDayType(e.day_type, null, false); } else { autoDetectDayType(); }
       if(e.awakenings>0){setYesAwakenings();}else{setNoAwakenings();}
@@ -16313,7 +16348,7 @@ async function editDiaryEntry(id){
       }
       // Pantallas
       const scrEl=document.getElementById('d-screen');
-      if(scrEl && e.screen_minutes!=null) scrEl.value=e.screen_minutes;
+      if(scrEl && e.screen_minutes!=null) scrEl.value=dmMinCercano(e.screen_minutes, 180);
       // Cafeína y alcohol (se guardan como totales; se recrean como un ítem
       // "ya registrado" para que el paciente pueda verlo, ajustarlo o borrarlo)
       try{
@@ -16402,6 +16437,7 @@ function showDiaryNew(editandoId){
     }
   },180);
   setTimeout(function(){
+    try{ dmLlenarMinutos(); }catch(_){}
     try{ dmAplicarSinAlcohol(); }catch(_){}
     try{ dmAplicarSinCiclo(); }catch(_){}
   }, 220);
@@ -16489,7 +16525,7 @@ function showDiaryNew(editandoId){
       <!-- De 5 en 5, no por rangos. El rango "15–30 min" se guardaba
            como 22, que no es lo que nadie contestó, y la ventana de
            restricción de sueño se calcula sobre esos minutos. -->
-      <select class="dm-inp" id="d-latency" onchange="dmTogglearSinDormir()"></select>
+      <select class="dm-inp" id="d-latency" onchange="dmTogglearSinDormir()">${dmOpcionesLatencia()}</select>
     </div>
     <div class="dm-campo" id="dm-campo-alcohol">
       <label class="dm-lbl">Antes de acostarte, ¿tomaste alcohol?</label>
@@ -16642,7 +16678,7 @@ function showDiaryNew(editandoId){
     <div class="dm-campo">
       <label class="dm-lbl">Pantallas antes de dormir</label>
       <div class="dm-ayuda">Desde que te metiste en la cama hasta que apagaste.</div>
-      <select class="dm-inp" id="d-screen"></select>
+      <select class="dm-inp" id="d-screen">${dmOpcionesPantallas()}</select>
     </div>
 
     <div class="dm-campo">
