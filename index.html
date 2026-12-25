@@ -32,7 +32,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer crossorigin="anonymous" onerror="window._chartFailed=true"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js" defer crossorigin="anonymous" onerror="console.warn('chartjs-adapter no cargó')"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3/dist/chartjs-plugin-annotation.min.js" defer crossorigin="anonymous"></script>
-<link rel="stylesheet" href="css/styles.css?v=mod336-fb1f65f2">
+<link rel="stylesheet" href="css/styles.css?v=mod337-fb1f65f2">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -1397,15 +1397,15 @@
 
 <!-- Modularización (paso 1): helpers de métricas de sueño en archivo aparte.
      Debe cargar ANTES del script principal para que sus funciones existan. -->
-<script src="js/dormetria-sleep-metrics.js?v=mod336-e49c20eb"></script>
-<script src="js/dormetria-motor-orientacion.js?v=mod336-b71206d1"></script>
-<script src="js/dormetria-summary-nuevo.js?v=mod336-e82cc1d4"></script>
-<script src="js/dormetria-render-resumen.js?v=mod336-6d21577d"></script>
-<script src="js/dormetria-tcci.js?v=mod336-a62d0e1c"></script>
-<script src="js/dormetria-tabla-orden.js?v=mod336-634bff20"></script>
-<script src="js/dormetria-motor-sugerencias.js?v=mod336-f660c354"></script>
-<script src="js/dormetria-ubicacion.js?v=mod336-4b60629c"></script>
-<script src="js/dormetria-actograma.js?v=mod336-70b8e7c6"></script>
+<script src="js/dormetria-sleep-metrics.js?v=mod337-e49c20eb"></script>
+<script src="js/dormetria-motor-orientacion.js?v=mod337-b71206d1"></script>
+<script src="js/dormetria-summary-nuevo.js?v=mod337-e82cc1d4"></script>
+<script src="js/dormetria-render-resumen.js?v=mod337-6d21577d"></script>
+<script src="js/dormetria-tcci.js?v=mod337-a62d0e1c"></script>
+<script src="js/dormetria-tabla-orden.js?v=mod337-634bff20"></script>
+<script src="js/dormetria-motor-sugerencias.js?v=mod337-f660c354"></script>
+<script src="js/dormetria-ubicacion.js?v=mod337-4b60629c"></script>
+<script src="js/dormetria-actograma.js?v=mod337-70b8e7c6"></script>
 <script>
 
 // Detect file:// protocol - CDN scripts won't load, show helpful message
@@ -1424,7 +1424,7 @@ if(window.location.protocol === 'file:'){
 
 // v20260520-final
 const SU='https://sojvsbwpqdwjuvezdhby.supabase.co';
-const APP_VERSION='mod336';
+const APP_VERSION='mod337';
 
 // ─── PWA: registro del service worker e instalación ───
 // ─── PUSH TERCIARIZADO (OneSignal) ────────────────────────────────────────
@@ -7374,6 +7374,43 @@ function dmMotivoDescarte(e){
     let d=(wh*60+wm)-(bh*60+bm); if(d<0) d+=1440;
     if(d > 14*60) return 'duracion_inverosimil';
   }catch(_){}
+  // ── Noches sin latencia: el sueño total quedó inflado ───────────
+  //
+  // mod334 dejó la latencia y las pantallas sin opciones en el
+  // formulario (ver mod336). El paciente guardaba igual, los dos
+  // campos iban en null, y saveDiary calcula el sueño total como
+  // TIB − latencia − tiempo despierto: con la latencia en null resta
+  // CERO. Resultado medido sobre las 38 noches afectadas: eficiencia
+  // media 97 %, con 26 por encima del 98 %.
+  //
+  // O sea que no faltan dos campos: la noche entera está mal. A un
+  // insomne la app le dijo que durmió casi todo el tiempo que estuvo
+  // en la cama, que es lo contrario de lo que le pasó. Y la ventana
+  // de la TCC-I se calcula con esa eficiencia, así que a esos
+  // pacientes les propuso ampliar el horario.
+  //
+  // No se puede reconstruir: sin la latencia no hay sueño total. Se
+  // descarta la noche, con el mismo mecanismo declarado que el resto
+  // de los descartes, así que el paciente ve CUÁNTAS y POR QUÉ. No se
+  // borra el registro: sus horarios siguen siendo ciertos y se
+  // dibujan en el actograma.
+  //
+  // ── POR QUÉ UNA MARCA Y NO UNA REGLA ────────────────────────
+  //
+  // Primero puse la regla "latencia y pantallas las dos en null", que
+  // es la firma del error. La prueba 49 la frenó: un nene de dos años
+  // no carga pantallas ni latencia, así que la regla le descartaba
+  // TODAS sus noches. Sacar noches buenas de las estadísticas es el
+  // mismo daño que dejar entrar las malas, al revés.
+  //
+  // Por fecha tampoco: las noches afectadas van del 21 al 25 de
+  // diciembre y en esa ventana hay registros pediátricos sanos.
+  //
+  // Así que se marcan las filas exactas, una sola vez, con la misma
+  // convención de firma en `notes` que ya usa la corrección de
+  // horarios del profesional. Preciso, permanente, y no hay heurística
+  // que pueda equivocarse con un caso que no vimos.
+  if(e.notes && String(e.notes).indexOf('[dato incompleto 24-25/12]') >= 0) return 'sin_latencia';
   return null;
 }
 function dmNochesValidas(entries){ return (entries||[]).filter(e=>!dmMotivoDescarte(e)); }
@@ -7383,6 +7420,7 @@ function dmResumenDescartes(entries){
   const txt={sin_horarios:'sin horarios cargados', importada:'importadas de otra app',
              menos_de_1h:'de menos de 1 h', duracion_inverosimil:'de mas de 14 h entre acostarse y despertar',
              sin_hora_despertar:'sin hora de despertar (quedo igual a la de acostarse)',
+             sin_latencia:'afectadas por un error nuestro del 24 y 25 de diciembre (se pueden editar)',
              vacio:'vacias'};
   const partes=Object.keys(c).map(k=>c[k]+(c[k]>1?' noches ':' noche ')+(txt[k]||k));
   return { total:Object.keys(c).reduce((a,k)=>a+c[k],0), texto:partes.join(' · ') };
@@ -12799,6 +12837,89 @@ function dmResumenDeLaNoche(e){
 }
 window.dmResumenDeLaNoche = dmResumenDeLaNoche;
 
+// ── Pedir disculpas a quien le pasó, y a nadie más ──────────────
+//
+// mod334 dejó la latencia y las pantallas sin opciones (ver mod336).
+// El 24 y el 25 de diciembre, el 100 % de los diarios se guardó con
+// las dos en null, y con la latencia en null el sueño total quedó sin
+// descontar: esas noches muestran una eficiencia que no fue.
+//
+// Tres decisiones sobre cómo avisar:
+//
+//   · SOLO a quien tiene noches afectadas. Mandarle una disculpa a
+//     quien no tuvo el problema es generarle una preocupación nueva.
+//   · UNA sola vez. Un aviso que vuelve deja de leerse, y éste no
+//     pide nada: es una disculpa y una oferta.
+//   · OFRECE editar, no lo pide. Las noches ya salieron de los
+//     promedios; completarlas es opcional y conviene decirlo, porque
+//     si no la persona siente que tiene deberes.
+//
+// Se recuerda en localStorage, que es por dispositivo: quien entre
+// desde el teléfono y la computadora puede verlo dos veces. La
+// alternativa era una columna en la base y una migración que correr;
+// para una disculpa de una vez no lo vale.
+async function dmAvisoNochesAfectadas(){
+  try{
+    if(!S.user || !S.user.email) return;
+    var k = 'dm_aviso_lat_' + S.user.email;
+    try{ if(localStorage.getItem(k)) return; }catch(_){ return; }
+    // Por la MARCA, no por los nulls: la regla de los dos nulls se
+    // lleva puestas las noches de los chicos, que no cargan ninguna
+    // de las dos cosas. Ver dmMotivoDescarte.
+    var filas = await db.get('sleep_diary?patient_email=eq.'+encodeURIComponent(S.user.email)+
+      '&notes=ilike.*dato%20incompleto%2024-25/12*'+
+      '&select=id,diary_date&order=diary_date.desc&limit=20').catch(function(){ return null; });
+    if(!filas || !filas.length) return;
+    // Se marca como visto ANTES de mostrarlo: si lo cierra sin tocar
+    // nada, no tiene que volver a aparecer.
+    try{ localStorage.setItem(k, new Date().toISOString()); }catch(_){}
+
+    var n = filas.length;
+    var capa = document.createElement('div');
+    capa.id = 'dm-aviso-lat';
+    capa.style.cssText = 'position:fixed;inset:0;background:rgba(15,40,32,.78);z-index:10007;'+
+      'display:flex;align-items:center;justify-content:center;padding:18px';
+    capa.innerHTML =
+      '<div style="background:#fff;border-radius:16px;max-width:380px;width:100%;padding:20px 18px 15px">'+
+        '<div style="font-size:30px;text-align:center;margin-bottom:8px">\u{1F64F}</div>'+
+        '<div style="font-size:16.5px;font-weight:700;color:#0F2820;text-align:center;margin-bottom:10px">'+
+          'Perd\u00f3n: tuvimos un error</div>'+
+        '<div style="font-size:13.5px;color:#3f4b45;line-height:1.6">'+
+          'El 24 y el 25 de diciembre, dos campos del diario \u2014cu\u00e1nto tardaste en '+
+          'dormirte y los minutos de pantalla\u2014 no se pod\u00edan completar: el men\u00fa no '+
+          'se abr\u00eda. Fue un error nuestro, no tuyo, y ya est\u00e1 resuelto.'+
+          '<div style="margin-top:9px">Eso afect\u00f3 <b>'+n+(n===1?' noche':' noches')+'</b> de tu '+
+          'diario. Como sin ese dato el resto de los n\u00fameros de esa noche no son '+
+          'confiables, <b>ya las sacamos de tus promedios</b>: tu score y tus '+
+          'estad\u00edsticas no quedaron tocados.</div>'+
+          '<div style="margin-top:9px;color:#5c6b63">Si quer\u00e9s, pod\u00e9s completarlas y '+
+          'vuelven a contar. No hace falta: es opcional.</div>'+
+        '</div>'+
+        '<div style="display:flex;gap:8px;margin-top:15px">'+
+          '<button id="dm-avl-no" style="flex:1;padding:11px;border:1px solid #d9d6cf;'+
+          'border-radius:10px;background:#fff;color:#5c6b63;font-size:13px;cursor:pointer;'+
+          'font-family:inherit">Dejarlo as\u00ed</button>'+
+          '<button id="dm-avl-si" style="flex:1.3;padding:11px;border:none;border-radius:10px;'+
+          'background:#1a4a3a;color:#fff;font-size:13.5px;font-weight:700;cursor:pointer;'+
+          'font-family:inherit">Completarlas</button>'+
+        '</div>'+
+      '</div>';
+    document.body.appendChild(capa);
+    var cerrar = function(){ try{ capa.remove(); }catch(_){} };
+    capa.querySelector('#dm-avl-no').onclick = cerrar;
+    capa.querySelector('#dm-avl-si').onclick = function(){
+      cerrar();
+      // Se abre la m\u00e1s reciente. Las otras quedan en el listado, ya
+      // marcadas: llevarlo por las cinco de un tir\u00f3n ser\u00eda pedirle
+      // una tarea, y esto no es una tarea.
+      try{ if(typeof editDiaryEntry === 'function') editDiaryEntry(filas[0].id); }catch(e){
+        try{ navTo('diary'); }catch(_){}
+      }
+    };
+  }catch(e){ console.warn('[aviso latencia]', (e&&e.message)||e); }
+}
+window.dmAvisoNochesAfectadas = dmAvisoNochesAfectadas;
+
 async function showHome(){
   // Anotar si a esta persona le pueden llegar recordatorios. No bloquea nada:
   // corre por su cuenta y si falla, falla en silencio.
@@ -12808,6 +12929,9 @@ async function showHome(){
   // pregunta acá, en su primera entrada.
   try{ dmConsentimientoSincronizar(); }catch(_){}
   try{ dmAvisoSomnolencia(); }catch(_){}
+  // Disculpa por el error de mod334, una sola vez y solo a quien tuvo
+  // noches afectadas. Ver dmAvisoNochesAfectadas.
+  try{ dmAvisoNochesAfectadas(); }catch(_){}
   // El tamaño del texto, una sola vez y arriba de todo. Quien no lee la
   // pantalla no va a ir a buscar el ajuste a un perfil que tampoco lee.
   try{ dmPintarLeerHome(); }catch(_){}

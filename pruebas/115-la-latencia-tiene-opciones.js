@@ -104,4 +104,54 @@ assert.ok(/scrEl\.value=dmMinCercano\(e\.screen_minutes, 180\)/.test(html),
   });
 }
 
-console.log('OK 115 la latencia y las pantallas tienen opciones');
+// ── 5. Las noches afectadas salen de los promedios ───────────────────
+//
+// No faltan dos campos: la noche entera está mal. saveDiary calcula el
+// sueño total como TIB − latencia − tiempo despierto, y con la
+// latencia en null resta CERO. Medido sobre las 38 noches afectadas:
+// eficiencia media 97 %, con 26 por encima del 98 %. A un insomne la
+// app le dijo que durmió casi todo el tiempo que estuvo en la cama.
+{
+  const i2 = html.indexOf('function dmMotivoDescarte');
+  const j2 = html.indexOf('function dmResumenDescartes');
+  const f = new Function(html.slice(i2, j2) +
+    '; return {m:dmMotivoDescarte, v:dmNochesValidas};')();
+  const base = { bedtime:'23:30', wake_time:'07:10', sleep_minutes:430 };
+  const con = function(o){ return Object.assign({}, base, o); };
+
+  assert.strictEqual(f.m(con({notes:'[dato incompleto 24-25/12]'})), 'sin_latencia',
+    'la noche marcada sigue entrando a los promedios');
+  // Y NADA más puede caer en el descarte. La primera versión de esto
+  // usaba la regla "latencia y pantallas las dos en null", que es la
+  // firma del error; la prueba 49 la frenó porque un nene de dos años
+  // no carga ninguna de las dos y le descartaba TODAS sus noches.
+  // Sacar noches buenas de las estadísticas es el mismo daño al revés.
+  assert.strictEqual(f.m(con({sleep_latency_mins:20, screen_minutes:30})), null);
+  assert.strictEqual(f.m(con({sleep_latency_mins:null, screen_minutes:null})), null,
+    'volvió la regla de los dos nulls: descarta las noches de los chicos');
+  assert.strictEqual(f.m(con({sleep_latency_mins:0, screen_minutes:0})), null,
+    'descarta una noche con latencia 0, que es un dato y no una ausencia');
+  // Por fecha tampoco: las noches afectadas van del 21 al 25 de
+  // diciembre y en esa ventana hay registros pediátricos sanos.
+  assert.ok(!/2026-12-2[1-5]/.test(html.slice(i2, j2)),
+    'el descarte se hizo por fecha y se lleva puestos registros sanos');
+  // Y se DICE cuántas y por qué: un descarte silencioso es el mismo
+  // problema que el dato malo.
+  assert.ok(/sin_latencia:'afectadas por un error nuestro/.test(html),
+    'las noches descartadas no se explican en el resumen');
+}
+
+// ── 6. La disculpa va una vez y solo a quien le pasó ─────────────────
+assert.ok(/async function dmAvisoNochesAfectadas/.test(html), 'falta el aviso');
+assert.ok(/notes=ilike\.\*dato%20incompleto%2024-25\/12\*/.test(html),
+  'el aviso no filtra por las noches marcadas: o se lo muestra a todos, o usa la regla que se lleva puestas las noches de los chicos');
+assert.ok(/if\(!filas \|\| !filas\.length\) return;/.test(html),
+  'el aviso aparece aunque la persona no tenga ninguna noche afectada');
+assert.ok(/localStorage\.setItem\(k, new Date\(\)\.toISOString\(\)\);[\s\S]{0,120}var n = filas\.length/.test(html),
+  'el aviso se marca como visto DESPUÉS de mostrarlo: cerrarlo sin tocar nada lo repetiría');
+assert.ok(/dmAvisoNochesAfectadas\(\);/.test(html) &&
+          html.indexOf('dmAvisoNochesAfectadas();') > html.indexOf('async function showHome'),
+  'nadie llama al aviso desde el inicio');
+assert.ok(/es opcional/.test(html), 'el aviso no aclara que completar las noches es opcional');
+
+console.log('OK 115 — la latencia y las pantallas tienen opciones, y las noches rotas salen de los promedios');
